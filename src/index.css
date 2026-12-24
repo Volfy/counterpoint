@@ -94,5 +94,7 @@
     }
   html {
     @apply font-sans;
+    /* Keep focused fields clear of the results strip on narrow screens. */
+    @apply max-md:scroll-pt-32;
     }
 }

@@ -1,14 +1,16 @@
 export type Liquid = {
-  volumeMl: number
+  /** `null` means unknown, which is not the same as 0. */
+  volumeMl: number | null
   /** Percent alcohol by volume, 0 to 100. `null` means unknown, which is not the same as 0. */
   abvPercent: number | null
 }
 
 export type Mix = {
-  volumeMl: number
-  /** `null` when any liquid above 0 ml has an unknown ABV. */
+  /** `null` when any amount is unknown. */
+  volumeMl: number | null
+  /** `null` when any liquid could add an unknown amount of alcohol. */
   alcoholMl: number | null
-  /** `null` when `alcoholMl` is unknown, or when there is no liquid at all. */
+  /** `null` when the volume or alcohol is unknown, or when there is no liquid at all. */
   abvPercent: number | null
 }
 
@@ -20,29 +22,36 @@ export type Mix = {
  * water, as in a homemade liqueur.
  */
 export function calculateMix(liquids: readonly Liquid[]): Mix {
-  let volumeMl = 0
+  let volumeMl: number | null = 0
   let alcoholMl: number | null = 0
 
   for (const liquid of liquids) {
     assertValid(liquid)
-    // 0 ml adds no alcohol, even when its ABV is unknown.
-    if (liquid.volumeMl === 0) continue
-
-    volumeMl += liquid.volumeMl
-    alcoholMl =
-      alcoholMl === null || liquid.abvPercent === null
-        ? null
-        : alcoholMl + (liquid.volumeMl * liquid.abvPercent) / 100
+    volumeMl = add(volumeMl, liquid.volumeMl)
+    alcoholMl = add(alcoholMl, alcoholIn(liquid))
   }
 
   const abvPercent =
-    alcoholMl === null || volumeMl === 0 ? null : (alcoholMl / volumeMl) * 100
+    volumeMl === null || alcoholMl === null || volumeMl === 0
+      ? null
+      : (alcoholMl / volumeMl) * 100
 
   return { volumeMl, alcoholMl, abvPercent }
 }
 
+/** Unknown plus anything is unknown. */
+function add(a: number | null, b: number | null) {
+  return a === null || b === null ? null : a + b
+}
+
+function alcoholIn({ volumeMl, abvPercent }: Liquid) {
+  // Nothing of any strength, or any amount at 0%, adds no alcohol.
+  if (volumeMl === 0 || abvPercent === 0) return 0
+  return volumeMl === null || abvPercent === null ? null : (volumeMl * abvPercent) / 100
+}
+
 function assertValid({ volumeMl, abvPercent }: Liquid) {
-  if (!Number.isFinite(volumeMl) || volumeMl < 0) {
+  if (volumeMl !== null && !(volumeMl >= 0 && volumeMl < Infinity)) {
     throw new RangeError(`Volume must be 0 ml or more, got ${volumeMl}`)
   }
   if (abvPercent !== null && !(abvPercent >= 0 && abvPercent <= 100)) {

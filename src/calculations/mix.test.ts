@@ -61,6 +61,25 @@ describe('unknown ABV', () => {
   })
 })
 
+describe('unknown amount', () => {
+  test('makes the volume and strength unknown', () => {
+    expect(
+      calculateMix([
+        { volumeMl: 30, abvPercent: 43.1 },
+        { volumeMl: null, abvPercent: 40 },
+      ]),
+    ).toEqual({ volumeMl: null, alcoholMl: null, abvPercent: null })
+  })
+
+  test('of a 0% liquid leaves the alcohol known', () => {
+    const mix = calculateMix([
+      { volumeMl: 30, abvPercent: 40 },
+      { volumeMl: null, abvPercent: 0 },
+    ])
+    expect(mix).toEqual({ volumeMl: null, alcoholMl: 12, abvPercent: null })
+  })
+})
+
 describe('no alcohol or no liquid', () => {
   test('a drink without alcohol is 0%, not unknown', () => {
     expect(calculateMix([{ volumeMl: 100, abvPercent: 0 }])).toEqual({
