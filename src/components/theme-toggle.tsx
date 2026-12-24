@@ -1,14 +1,6 @@
 import { Moon, Sun } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-
-function toggleTheme() {
-  const isDark = document.documentElement.classList.toggle('dark')
-  try {
-    localStorage.setItem('theme', isDark ? 'dark' : 'light')
-  } catch {
-    // Storage can be blocked; the theme still changes for this visit.
-  }
-}
+import { toggleTheme } from '@/theme'
 
 export function ThemeToggle() {
   return (
