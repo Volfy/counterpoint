@@ -31,10 +31,11 @@ Type a name, an amount in ml and an ABV, then press Enter. Only the name is need
 | `Absinth 66 5ml` | Absinth 66, 5 ml, ABV unknown |
 | `melted ice 25` | Melted ice, 25 ml, 0% |
 
-- With two numbers, the first is ml and the second is ABV. Add `ml` or `%` to use another order, or to put the amount first.
+- With two numbers, the first is ml and the second is ABV. Add `ml` or `%` to use another order.
+- An amount with `ml` can come before the name. The ABV then needs its `%`.
 - If the name ends in a number, add `ml` to the amount.
 - Names ending in water, ice, juice, syrup or soda start at 0% if the ABV is left out. It can be changed.
-- Decimal points and decimal commas both work. So do commas between the parts.
+- Decimal points and decimal commas both work. You can put commas between the parts if each is followed by a space, as in `gin, 30, 43.1`.
 
 ### Changing it
 

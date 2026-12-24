@@ -30,7 +30,10 @@ export function Guide() {
           <ul className="list-disc space-y-2 pl-5">
             <li>
               With two numbers, the first is ml and the second is ABV. Add <b>ml</b> or <b>%</b> to
-              use another order, or to put the amount first.
+              use another order.
+            </li>
+            <li>
+              An amount with <b>ml</b> can come before the name. The ABV then needs its <b>%</b>.
             </li>
             <li>
               If the name ends in a number, add <b>ml</b> to the amount, as with Absinth 66.
@@ -39,7 +42,10 @@ export function Guide() {
               Names ending in water, ice, juice, syrup or soda start at 0% if you leave the ABV
               out. You can change it.
             </li>
-            <li>Decimal points and decimal commas both work. So do commas between the parts.</li>
+            <li>
+              Decimal points and decimal commas both work. You can put commas between the parts if
+              each is followed by a space, as in <b>gin, 30, 43.1</b>.
+            </li>
           </ul>
         </GuideSection>
 

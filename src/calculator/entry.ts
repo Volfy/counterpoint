@@ -16,7 +16,8 @@ const NO_ALCOHOL = new Set(['water', 'ice', 'juice', 'syrup', 'soda'])
  * Reads a line such as "gin 30 43.1" as a name, an amount in ml and an ABV.
  *
  * Only values at the end count, so "Absinth 66 5ml" keeps 66 in the name. An
- * amount with its unit can also come first, as in "30 ml gin 40%".
+ * amount with its unit can also come first, as in "30 ml gin 40%". The ABV then
+ * needs its %, so "5 ml Absinth 66" keeps 66 in the name too.
  * Returns null when there is nothing to add.
  */
 export function parseEntry(line: string): Entry | null {
@@ -24,19 +25,7 @@ export function parseEntry(line: string): Entry | null {
   const words = line.trim().replace(/(\d)\s+(ml|%)(?=[\s,]|$)/gi, '$1$2').split(/\s+/)
   if (words[0] === '') return null
 
-  const last = words.length > 1 ? readValue(words.at(-1)!) : null
-  const previous = last && words.length > 2 ? readValue(words.at(-2)!) : null
-  let [volume, abv] = assignValues(previous, last)
-  let nameWords = words.slice(0, words.length - (volume === null ? 0 : 1) - (abv === null ? 0 : 1))
-
-  const first = nameWords.length > 1 ? readValue(nameWords[0]) : null
-  if (first?.kind === 'ml' && (volume === null || (abv === null && last?.kind === 'plain'))) {
-    // With the amount up front, a plain number at the end is the ABV.
-    abv ??= volume
-    volume = first.text
-    nameWords = nameWords.slice(1)
-  }
-
+  const { nameWords, volume, abv } = readAmountFirst(words) ?? readAmountLast(words)
   const name = nameWords.join(' ').replace(/,+$/, '') || line.trim()
   const abvIsDefault = abv === null && isAlcoholFree(name)
 
@@ -46,6 +35,24 @@ export function parseEntry(line: string): Entry | null {
     abv: abv ?? (abvIsDefault ? '0' : ''),
     abvIsDefault,
   }
+}
+
+function readAmountFirst([first, ...rest]: string[]) {
+  const amount = readValue(first)
+  if (amount?.kind !== 'ml' || rest.length === 0) return null
+
+  const last = rest.length > 1 ? readValue(rest.at(-1)!) : null
+  return last?.kind === '%'
+    ? { nameWords: rest.slice(0, -1), volume: amount.text, abv: last.text }
+    : { nameWords: rest, volume: amount.text, abv: null }
+}
+
+function readAmountLast(words: string[]) {
+  const last = words.length > 1 ? readValue(words.at(-1)!) : null
+  const previous = last && words.length > 2 ? readValue(words.at(-2)!) : null
+  const [volume, abv] = assignValues(previous, last)
+  const used = (volume === null ? 0 : 1) + (abv === null ? 0 : 1)
+  return { nameWords: words.slice(0, words.length - used), volume, abv }
 }
 
 function readValue(word: string): Value | null {
