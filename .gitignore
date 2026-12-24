@@ -23,8 +23,9 @@ dist-ssr
 *.sln
 *.sw?
 
-# Private planning notes
+# Private planning and workflow notes
 PROJECT.md
+CLAUDE.md
 
 # Local data and secrets
 .env
