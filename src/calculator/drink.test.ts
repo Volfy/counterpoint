@@ -289,10 +289,31 @@ describe('dry sugar', () => {
     expect(describeIssues([honey])[0]).toBe('Check the amount of Honey')
   })
 
+  test('does not keep what it has no use for', () => {
+    const add: DrinkAction = { type: 'add', entries: [parseEntry('sugar 100g 40 acid 5')!] }
+    expect(run(add, edit('Gin', 'name')).rows[0]).toMatchObject({ abv: '', acid: '0' })
+  })
+
+  test('says what an amount should look like when it is not a number', () => {
+    expect(readRow({ ...row('sugar 100g'), amount: '1.5k' }).errors.amount).toBe(
+      'Amount must be a number, such as 30, 100g or 1.5kg',
+    )
+  })
+
+  test('can switch unit, as one step to undo', () => {
+    const add: DrinkAction = { type: 'add', entries: [parseEntry('vanilla sugar 20')!] }
+    const setUnit: DrinkAction = { type: 'setUnit', id: 1, unit: 'g' }
+    expect(run(add).rows[0].unit).toBe('ml')
+    expect(run(add, setUnit).rows[0]).toMatchObject({ amount: '20', unit: 'g' })
+    expect(run(add, setUnit, undo).rows[0].unit).toBe('ml')
+  })
+
   test.each([
     ['30ml', { amount: '30', unit: 'ml' }],
     ['250 G', { amount: '250', unit: 'g' }],
     ['250', { amount: '250', unit: 'g' }],
+    ['1.5kg', { amount: '1500', unit: 'g' }],
+    ['20 grams', { amount: '20', unit: 'g' }],
     ['g', { amount: 'g', unit: 'g' }],
   ])('typing "%s" as its amount gives %o', (typed, expected) => {
     const add: DrinkAction = { type: 'add', entries: [parseEntry('sugar 100g')!] }

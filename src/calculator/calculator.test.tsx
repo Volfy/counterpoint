@@ -379,3 +379,12 @@ describe('dry sugar', () => {
     expect(screen.getByText('Only sugar can be in g for now.')).toBeTruthy()
   })
 })
+
+test('the unit of sugar can be switched without typing letters', async () => {
+  await user.keyboard('vanilla sugar 20{Enter}gin 30 40{Enter}')
+  await user.click(button('Vanilla sugar is in ml. Change to g'))
+  expect(field('Vanilla sugar, g').value).toBe('20')
+  expect(screen.getByText('adds 12.4 ml')).toBeTruthy()
+  expect(document.activeElement).toBe(button('Vanilla sugar is in g. Change to ml'))
+  expect(screen.queryByRole('button', { name: /^Gin is in/ })).toBeNull()
+})

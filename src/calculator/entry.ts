@@ -18,6 +18,8 @@ export type Entry = {
   acidIsTypical: boolean
   /** Typed at the end of the line without a number yet. */
   unfinished?: Solute
+  /** What was typed after dry sugar, which has no use for it. */
+  ignored?: string
 }
 
 export type Unit = 'ml' | 'g'
@@ -48,7 +50,7 @@ const SUGAR_KINDS = new Set(
  * Returns null when there is nothing to add.
  */
 export function parseEntry(line: string): Entry | null {
-  const allWords = line
+  const allWords = inGrams(line)
     .trim()
     // Join "30 ml" into "30ml" so each value is one word.
     .replace(/(\d)\s+(ml|g\/l|g|%)(?=[\s,]|$)/gi, '$1$2')
@@ -60,11 +62,33 @@ export function parseEntry(line: string): Entry | null {
   const name = nameWords.join(' ').replace(/,+$/, '') || line.trim()
   const abvIsDefault = abv === null && isAlcoholFree(name)
   const typical = typicalFor(name)
-
-  return {
+  const named = {
     name: name[0].toUpperCase() + name.slice(1),
     amount: amount?.text ?? '',
     unit: readUnit(amount, name),
+  }
+
+  if (isDrySugar(named)) {
+    const ignored = [
+      abv !== null && `${abv}%`,
+      solutes.sugar !== undefined && `sugar ${solutes.sugar}`,
+      solutes.acid !== undefined && `acid ${solutes.acid}`,
+      unfinished,
+    ].filter(Boolean)
+    return {
+      ...named,
+      abv: '',
+      abvIsDefault: false,
+      sugar: '',
+      acid: '',
+      sugarIsTypical: false,
+      acidIsTypical: false,
+      ...(ignored.length > 0 && { ignored: ignored.join(' and ') }),
+    }
+  }
+
+  return {
+    ...named,
     abv: abv ?? (abvIsDefault ? '0' : ''),
     abvIsDefault,
     sugar: solutes.sugar ?? typical?.sugar ?? '',
@@ -81,6 +105,17 @@ type SolutePair = {
   unit: string
   /** "250 sugar" and not "sugar 250". */
   isNumberFirst: boolean
+}
+
+/** Turns "1.5 kg" and "20 grams" into "1500g" and "20g". */
+export function inGrams(text: string) {
+  return text
+    .replace(/(\d+(?:[.,]\d+)?|[.,]\d+)\s*kg(?=[\s,]|$)/gi, (_, kg: string) => {
+      const grams = Number(kg.replace(',', '.')) * 1000
+      // Rounding hides what computers get wrong, such as 1100.0000000000002.
+      return `${Number(grams.toFixed(3))}g`
+    })
+    .replace(/(\d)\s*(?:grams?|gr)(?=[\s,]|$)/gi, '$1g')
 }
 
 function readUnit(amount: Value | null, name: string): Unit {
@@ -233,7 +268,14 @@ export function describeEntry(entry: Entry) {
   const amountText = amount === '' ? 'no amount' : `${amount} ${unit}`
   if (isDrySugar(entry)) {
     const addedMl = describeAddedMl(Number(amount))
-    return [name, amountText, ...(amount === '' || addedMl === null ? [] : [addedMl])].join(', ')
+    return [
+      name,
+      amountText,
+      amount !== '' && addedMl,
+      entry.ignored && `ignoring ${entry.ignored}`,
+    ]
+      .filter(Boolean)
+      .join(', ')
   }
   return [
     name,
@@ -247,7 +289,7 @@ export function describeEntry(entry: Entry) {
 
 export const ONLY_SUGAR_IN_G = 'only sugar can be in g for now'
 
-export function isDrySugar({ name, unit }: Entry) {
+export function isDrySugar({ name, unit }: Pick<Entry, 'name' | 'unit'>) {
   return unit === 'g' && isSugar(name)
 }
 

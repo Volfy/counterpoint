@@ -83,6 +83,13 @@ test.each([
   ['brown sugar 20', 'Brown sugar, 20 g, adds 12.4 ml'],
   ['vanilla sugar 20g', 'Vanilla sugar, 20 g, adds 12.4 ml'],
   ['sugar', 'Sugar, no amount'],
+  ['sugar 1kg', 'Sugar, 1000 g, adds 620 ml'],
+  ['1,1 kg sugar', 'Sugar, 1100 g, adds 682 ml'],
+  ['sugar 100 grams', 'Sugar, 100 g, adds 62 ml'],
+  ['sugar 100 gr', 'Sugar, 100 g, adds 62 ml'],
+  ['sugar 100g 40', 'Sugar, 100 g, adds 62 ml, ignoring 40%'],
+  ['sugar 100g sugar 3 acid 5', 'Sugar, 100 g, adds 62 ml, ignoring sugar 3 and acid 5'],
+  ['sugar 100g acid', 'Sugar, 100 g, adds 62 ml, ignoring acid'],
   // Nothing else can be in g yet
   ['brandy 300 g 40', 'Brandy, 300 g (only sugar can be in g for now), 40%'],
   ['gentian 1.2g', 'Gentian, 1.2 g (only sugar can be in g for now), ABV unknown'],

@@ -44,8 +44,8 @@ export function Guide() {
               out. You can change it.
             </li>
             <li>
-              Sugar goes by weight, as in <b>sugar 100g</b> or <b>brown sugar 20</b>. It adds 0.62
-              ml per g, and is taken to dissolve completely. Brown sugar counts as pure sugar. Other
+              Sugar goes by weight, as in <b>sugar 100g</b> or <b>brown sugar 20</b>. You can
+              also use kg. It adds 0.62 ml per g, and is taken to dissolve completely. Brown sugar counts as pure sugar. Other
               things cannot be in g yet.
             </li>
             <li>
@@ -130,8 +130,9 @@ export function Guide() {
               10 with <Key>Shift</Key>.
             </li>
             <li>
-              Type the unit in an amount box to change it, as in <b>100g</b> or <b>30ml</b>. Without
-              one, the unit stays as it is.
+              For sugar, press <b>ml</b> or <b>g</b> in the amount box to switch between them. The
+              number stays the same. You can also type the unit there, as in <b>100g</b> or{' '}
+              <b>1.5kg</b>.
             </li>
             <li>
               <Key>Enter</Key> in the list takes you back to the box at the top.

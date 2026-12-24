@@ -1,5 +1,5 @@
 import { MAX_G_PER_L, type DrySugar, type Liquid } from '@/calculations/mix'
-import { isAlcoholFree, isDrySugar, ONLY_SUGAR_IN_G, type Entry } from './entry.ts'
+import { inGrams, isAlcoholFree, isDrySugar, ONLY_SUGAR_IN_G, type Entry, type Unit } from './entry.ts'
 import { typicalFor } from './typical.ts'
 
 export type Row = Entry & { id: number }
@@ -24,6 +24,7 @@ export type DrinkAction =
   | { type: 'add'; entries: Entry[] }
   | { type: 'edit'; id: number; field: Field; value: string }
   | { type: 'useTypical'; id: number }
+  | { type: 'setUnit'; id: number; unit: Unit }
   | { type: 'finishEditing' }
   | { type: 'remove'; id: number }
   | { type: 'clear' }
@@ -61,6 +62,14 @@ export function drinkReducer(drink: Drink, action: DrinkAction): Drink {
       return {
         ...drink,
         rows: drink.rows.map((row) => (row.id === action.id ? withTypical(row) : row)),
+        past,
+        future: [],
+        editing: null,
+      }
+    case 'setUnit':
+      return {
+        ...drink,
+        rows: drink.rows.map((row) => (row.id === action.id ? { ...row, unit: action.unit } : row)),
         past,
         future: [],
         editing: null,
@@ -107,8 +116,8 @@ function editRow(row: Row, field: Field, value: string): Row {
   if (field === 'sugar') return { ...row, sugar: value, sugarIsTypical: false }
   if (field === 'acid') return { ...row, acid: value, acidIsTypical: false }
   if (field === 'amount') {
-    // Typing "100g" or "30 ml" here changes the unit too.
-    const [, amount, unit] = value.match(/^(.*\d.*?)\s*(ml|g)\s*$/i) ?? []
+    // Typing "100g", "1.5kg" or "30 ml" here changes the unit too.
+    const [, amount, unit] = inGrams(value).match(/^(.*\d.*?)\s*(ml|g)\s*$/i) ?? []
     if (!unit) return { ...row, amount: value }
     return { ...row, amount, unit: unit.toLowerCase() === 'g' ? 'g' : 'ml' }
   }
@@ -165,6 +174,10 @@ export function readRow(row: Row) {
     const value = parseNumber(row[field])
     const max = FIELD_MAX[field]
     if (value === null || (value >= 0 && value <= max)) return value
+    if (field === 'amount' && Number.isNaN(value)) {
+      errors.amount = 'Amount must be a number, such as 30, 100g or 1.5kg'
+      return null
+    }
     errors[field] = `${LABELS[field]} must be ${max === Infinity ? '0 or more' : `from 0 to ${max}${UNITS[field]}`}`
     return null
   }
