@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import {
   canUseTypical,
+  describeTypical,
   describeIssues,
   describeSolutes,
   drinkReducer,
@@ -150,12 +151,12 @@ describe('reading a row', () => {
     expect(describeIssues([row(volume, abv)])).toEqual(issue ? [issue] : [])
   })
 
-  test.each(['-1', '1601', 'sweet'])('sugar or acid of "%s" is unknown', (value) => {
+  test.each(['-1', '1601', 'sweet', '250g', '4.8%'])('sugar or acid of "%s" is unknown', (value) => {
     const { liquid, errors } = readRow({ ...row('30', '40'), sugar: value, acid: value })
     expect(liquid).toMatchObject({ sugarGPerL: null, acidGPerL: null })
     expect(errors).toEqual({
-      sugar: 'Sugar must be from 0 to 1600',
-      acid: 'Acid must be from 0 to 1600',
+      sugar: 'Sugar must be from 0 to 1600 g/L',
+      acid: 'Acid must be from 0 to 1600 g/L',
     })
     expect(describeIssues([{ ...row('30', ''), sugar: value, acid: value }])).toEqual([
       'Check the sugar and acid of Gin',
@@ -254,4 +255,15 @@ test.each([
   ['lemon juice 30', 'Sugar 25 · Acid 48'],
 ])('the list sums up "%s" as "%s"', (line, summary) => {
   expect(describeSolutes({ ...parseEntry(line)!, id: 1 })).toBe(summary)
+})
+
+test.each([
+  ['lemon juice 30', 'typical'],
+  ['lemon juice 30 acid 55', 'sugar typical'],
+  ['lemon juice 30 sugar 20', 'acid typical'],
+  ['lemon juice 30 sugar 20 acid 55', ''],
+  ['gin 30', ''],
+  ['campari 30', ''],
+])('"%s" is marked as "%s"', (line, mark) => {
+  expect(describeTypical({ ...parseEntry(line)!, id: 1 })).toBe(mark)
 })

@@ -53,8 +53,13 @@ export function Guide() {
         <GuideSection title="Sugar and acid">
           <ul className="list-disc space-y-2 pl-5">
             <li>
-              After the amount, type <b>sugar</b> or <b>acid</b> and a number in g/L, in either
-              order. If a label says g per 100 ml, multiply by 10.
+              After the amount, type <b>sugar</b> or <b>acid</b> and a number in g/L. The number
+              can also come first, as in <b>250 sugar</b>. If a label says g per 100 ml, multiply
+              by 10.
+            </li>
+            <li>
+              Without an amount, add the unit, as in <b>campari sugar 250 g/L</b>. Otherwise it is
+              read as 250 ml of “Campari sugar”.
             </li>
             <li>
               Or click the small line under a name to open the boxes. They close when you press{' '}
@@ -62,7 +67,8 @@ export function Guide() {
             </li>
             <li>
               The liquids below fill in typical values by themselves. The whole name has to match,
-              so tonic water and sloe gin stay blank.
+              so tonic water and sloe gin stay blank. They are marked as typical, on a phone once you
+              open the boxes.
             </li>
             <li>
               Type over a typical value if you know better. <b>Use typical</b>, beside the boxes,

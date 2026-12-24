@@ -148,6 +148,7 @@ export function hasUnusualAbv(row: Row) {
   return typicalFor(row.name)?.abv === '0' && parseNumber(row.abv) !== 0
 }
 
+const UNITS = { volume: '', abv: '', sugar: ' g/L', acid: ' g/L' }
 const LABELS = { volume: 'Amount', abv: 'ABV', sugar: 'Sugar', acid: 'Acid' }
 const NUMBER_FIELDS: NumberField[] = ['volume', 'abv', 'sugar', 'acid']
 
@@ -159,7 +160,7 @@ export function readRow(row: Row) {
     const value = parseNumber(row[field])
     const max = FIELD_MAX[field]
     if (value === null || (value >= 0 && value <= max)) return value
-    errors[field] = `${LABELS[field]} must be ${max === Infinity ? '0 or more' : `from 0 to ${max}`}`
+    errors[field] = `${LABELS[field]} must be ${max === Infinity ? '0 or more' : `from 0 to ${max}${UNITS[field]}`}`
     return null
   }
 
@@ -222,6 +223,13 @@ export function describeSolutes({ sugar, acid }: Row) {
   if (sugar.trim() === '' && acid.trim() === '') return 'Add sugar, acid'
   if (sugar.trim() === '0' && acid.trim() === '0') return 'No sugar or acid'
   return `Sugar ${sugar.trim() || '?'} · Acid ${acid.trim() || '?'}`
+}
+
+/** Says which of a row's values were filled in for you, if they are worth telling apart. */
+export function describeTypical({ sugar, acid, sugarIsTypical, acidIsTypical }: Row) {
+  if (sugarIsTypical && acidIsTypical) return sugar === '0' && acid === '0' ? '' : 'typical'
+  if (sugarIsTypical) return 'sugar typical'
+  return acidIsTypical ? 'acid typical' : ''
 }
 
 /**

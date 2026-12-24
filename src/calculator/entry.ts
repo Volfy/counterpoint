@@ -19,6 +19,7 @@ type Solute = 'sugar' | 'acid'
 
 type Value = { kind: 'plain' | 'ml' | '%'; text: string }
 
+const SOLUTE_VALUE = /^(-?(?:\d+(?:[.,]\d+)?|[.,]\d+))(g\/l|g|%)?$/i
 const VALUE = /^(-?(?:\d+(?:[.,]\d+)?|[.,]\d+))(ml|%)?$/i
 const NO_ALCOHOL = new Set(['water', 'ice', 'juice', 'syrup', 'soda'])
 
@@ -29,15 +30,18 @@ const NO_ALCOHOL = new Set(['water', 'ice', 'juice', 'syrup', 'soda'])
  * amount with its unit can also come first, as in "30 ml gin 40%". The ABV then
  * needs its %, so "5 ml Absinth 66" keeps 66 in the name too.
  *
- * Sugar and acid in g/L can follow, as in "campari 30 25 sugar 250".
+ * Sugar and acid in g/L can follow, as in "campari 30 25 sugar 250" or
+ * "campari 30 25 250 sugar".
  * Returns null when there is nothing to add.
  */
 export function parseEntry(line: string): Entry | null {
   const allWords = line
     .trim()
-    // Join "30 ml" into "30ml" so each value is one word. Sugar and acid need no unit.
-    .replace(/(\d)\s+(ml|%)(?=[\s,]|$)/gi, '$1$2')
-    .replace(/(\d)\s*g\/l(?=[\s,]|$)/gi, '$1')
+    // Join "30 ml" into "30ml" so each value is one word.
+    .replace(/(\d)\s+(ml|%|g\/l)(?=[\s,]|$)/gi, '$1$2')
+    // Grams only beside sugar or acid, as names can contain "5 g".
+    .replace(/\b((?:sugar|acid),?\s+-?[\d.,]*\d)\s+g(?=[\s,]|$)/gi, '$1g')
+    .replace(/(\d)\s+g(?=,?\s+(?:sugar|acid)\b)/gi, '$1g')
     .split(/\s+/)
   if (allWords[0] === '') return null
 
@@ -60,26 +64,48 @@ export function parseEntry(line: string): Entry | null {
 }
 
 /**
- * Takes "sugar 250" and "acid 5" off the end of a line. They only count after an
- * amount, so "brown sugar 20" is 20 ml of brown sugar.
+ * Takes sugar and acid off the end of a line. They only count after an amount, so
+ * "brown sugar 20" is 20 ml of brown sugar, unless g/L makes it clear.
  */
 function readSolutes(words: string[]) {
-  const solutes: Partial<Record<Solute, string>> = {}
-  // In "campari 30 25 sugar" the number is still to come, so sugar is not part of the name.
-  const unfinished = words.length > 2 && readSolute(words.at(-1)!) && readValue(words.at(-2)!)
-  let rest = unfinished ? words.slice(0, -1) : words
+  const found: { solute: Solute; text: string; isClear: boolean }[] = []
+  const wordsLeft = () => words.slice(0, words.length - found.length * 2)
 
-  while (rest.length > 3) {
-    const before = rest.slice(0, -2)
-    const solute = readSolute(rest.at(-2)!)
-    const value = readValue(rest.at(-1)!)
-    const hasAmount = readValue(before.at(-1)!) || readValue(before[0])?.kind === 'ml'
-    if (!solute || value?.kind !== 'plain' || !hasAmount) break
-    // Said twice, the last one counts.
-    solutes[solute] ??= value.text
-    rest = before
+  for (;;) {
+    const rest = wordsLeft()
+    const pair = rest.length > 2 && readSolutePair(rest.at(-2)!, rest.at(-1)!)
+    if (!pair) break
+    found.push(pair)
   }
-  return { words: rest, solutes }
+  // Give back what turns out to belong to the name or the amount.
+  while (found.length > 0 && !found.at(-1)!.isClear && !hasAmount(wordsLeft())) found.pop()
+
+  const rest = wordsLeft()
+  // In "campari 30 sugar" the number is still to come, so sugar is not part of the name.
+  const isUnfinished =
+    found.length === 0 && rest.length > 2 && readSolute(rest.at(-1)!) && readValue(rest.at(-2)!)
+
+  // Said twice, the last one counts. The last is found first.
+  const textOf = (solute: Solute) => found.find((pair) => pair.solute === solute)?.text
+  return {
+    words: isUnfinished ? rest.slice(0, -1) : rest,
+    solutes: { sugar: textOf('sugar'), acid: textOf('acid') },
+  }
+}
+
+/** Reads "sugar 250" or "250 sugar". */
+function readSolutePair(first: string, second: string) {
+  const solute = readSolute(first) ?? readSolute(second)
+  const match = (readSolute(first) ? second : first).replace(/,+$/, '').match(SOLUTE_VALUE)
+  if (!solute || !match) return null
+  const unit = match[2]?.toLowerCase() ?? ''
+  const number = match[1].replace(',', '.')
+  // Another unit is kept, so that it can be shown as a mistake and not misread.
+  return { solute, text: unit === 'g/l' ? number : number + unit, isClear: unit === 'g/l' }
+}
+
+function hasAmount(words: string[]) {
+  return words.length > 1 && (readValue(words.at(-1)!) ?? readValue(words[0])?.kind === 'ml')
 }
 
 function readSolute(word: string): Solute | null {
@@ -149,5 +175,6 @@ export function describeEntry(entry: Entry) {
 /** Leaves out what is blank, and an automatic 0, which is not worth reading. */
 function describeSolute(label: Solute, value: string, isTypical: boolean) {
   if (value === '' || (isTypical && value === '0')) return []
+  if (/[g%]$/.test(value)) return [`${label} must be in g/L, not ${value}`]
   return [`${label} ${value} g/L${isTypical ? ' (typical)' : ''}`]
 }

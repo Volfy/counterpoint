@@ -52,8 +52,20 @@ test.each([
   ['campari, 30, 25, sugar 250 g/L, acid 1,5 g/l', 'Campari, 30 ml, 25%, sugar 250 g/L, acid 1.5 g/L'],
   ['campari 30 sugar 240 sugar 250', 'Campari, 30 ml, ABV unknown, sugar 250 g/L'],
   ['gin 30 40 sugar 0', 'Gin, 30 ml, 40%, sugar 0 g/L'],
-  ['campari 30 25 sugar', 'Campari, 30 ml, 25%'],
-  ['campari 30 25 sugar 250 acid', 'Campari, 30 ml, 25%, sugar 250 g/L'],
+  ['campari 30 sugar', 'Campari, 30 ml, ABV unknown'],
+  // The number first
+  ['campari 30 5 acid', 'Campari, 30 ml, ABV unknown, acid 5 g/L'],
+  ['campari 30 25 1 acid', 'Campari, 30 ml, 25%, acid 1 g/L'],
+  ['campari 30 25 250 sugar 1 acid', 'Campari, 30 ml, 25%, sugar 250 g/L, acid 1 g/L'],
+  ['campari 30 25 250 sugar acid 1', 'Campari, 30 ml, 25%, sugar 250 g/L, acid 1 g/L'],
+  ['30 ml campari 25% 250 g/L sugar', 'Campari, 30 ml, 25%, sugar 250 g/L'],
+  // No amount
+  ['campari sugar 250 g/L', 'Campari, no amount, ABV unknown, sugar 250 g/L'],
+  ['campari sugar 250', 'Campari sugar, 250 ml, ABV unknown'],
+  // Other units are pointed out, not guessed
+  ['campari 30 25 sugar 250 g', 'Campari, 30 ml, 25%, sugar must be in g/L, not 250g'],
+  ['campari 30 25 250 g sugar', 'Campari, 30 ml, 25%, sugar must be in g/L, not 250g'],
+  ['syrup 20 acid 4,8 %', 'Syrup, 20 ml, 0%, acid must be in g/L, not 4.8%'],
   // Sugar and acid in names
   ['brown sugar 20', 'Brown sugar, 20 ml, ABV unknown'],
   ['30 ml brown sugar', 'Brown sugar, 30 ml, ABV unknown'],

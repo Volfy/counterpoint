@@ -41,9 +41,10 @@ Type a name, an amount in ml and an ABV, then press Enter. Only the name is need
 
 ### Sugar and acid
 
-- After the amount, type `sugar` or `acid` and a number in g/L, in either order. If a label says g per 100 ml, multiply by 10.
+- After the amount, type `sugar` or `acid` and a number in g/L. The number can also come first, as in `250 sugar`. If a label says g per 100 ml, multiply by 10.
+- Without an amount, add the unit, as in `campari sugar 250 g/L`. Otherwise it is read as 250 ml of "Campari sugar".
 - Or click the small line under a name to open the boxes. They close when you press Enter or click elsewhere.
-- The liquids below fill in typical values by themselves. The whole name has to match, so tonic water and sloe gin stay blank.
+- The liquids below fill in typical values by themselves. The whole name has to match, so tonic water and sloe gin stay blank. They are marked as typical, on a phone once you open the boxes.
 - Type over a typical value if you know better. **Use typical**, beside the boxes, brings them back.
 - If one of these normally has no alcohol but is not at 0%, the list points it out, for example after you rename Campari to simple syrup. Your ABV stays unless you press **Use typical**. **Dismiss** hides the message until you rename the liquid.
 

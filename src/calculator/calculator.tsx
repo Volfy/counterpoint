@@ -9,6 +9,7 @@ import {
   canUseTypical,
   describeIssues,
   describeSolutes,
+  describeTypical,
   drinkReducer,
   emptyDrink,
   FIELD_MAX,
@@ -40,7 +41,10 @@ export function Calculator() {
   const [announcement, setAnnouncement] = useState('')
   /** The row whose sugar and acid can be changed. One at a time keeps the list short. */
   const [openId, setOpenId] = useState<number | null>(null)
+  // A removed row must not come back open, which would take the focus with it.
+  if (openId !== null && !drink.rows.some((row) => row.id === openId)) setOpenId(null)
   const entryRef = useRef<HTMLInputElement>(null)
+  const isMouseDown = useIsMouseDown()
 
   const entry = parseEntry(line)
   const canUndo = drink.past.length > 0
@@ -168,6 +172,7 @@ export function Calculator() {
                     onNudge={(field, value) =>
                       dispatchAndRefocus({ type: 'edit', id: row.id, field, value })
                     }
+                    isMouseDown={isMouseDown}
                     onFinishEditing={() => dispatch({ type: 'finishEditing' })}
                     onUseTypical={() => {
                       dispatchAndRefocus({ type: 'useTypical', id: row.id })
@@ -234,6 +239,32 @@ export function Calculator() {
   )
 }
 
+/** True from pressing the mouse button, or tapping, until the click it makes is over. */
+function useIsMouseDown() {
+  const [isMouseDown, setIsMouseDown] = useState(false)
+  useEffect(() => {
+    let timer: number | undefined
+    const onDown = () => {
+      window.clearTimeout(timer)
+      setIsMouseDown(true)
+    }
+    // The click comes straight after the button is released.
+    const onUp = () => {
+      timer = window.setTimeout(() => setIsMouseDown(false))
+    }
+    window.addEventListener('mousedown', onDown, true)
+    window.addEventListener('mouseup', onUp, true)
+    window.addEventListener('dragend', onUp, true)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('mousedown', onDown, true)
+      window.removeEventListener('mouseup', onUp, true)
+      window.removeEventListener('dragend', onUp, true)
+    }
+  }, [])
+  return isMouseDown
+}
+
 type HistoryButtonProps = { onClick: () => void; disabled: boolean; children: React.ReactNode }
 
 function HistoryButton(props: HistoryButtonProps) {
@@ -254,6 +285,7 @@ type LiquidRowProps = {
   isOpen: boolean
   /** Whether to point out that this normally has no alcohol. */
   suggestTypical: boolean
+  isMouseDown: boolean
   onToggle: () => void
   /** Called after clicking or tabbing away from sugar and acid. */
   onLeave: () => void
@@ -269,6 +301,7 @@ function LiquidRow({
   row,
   isOpen,
   suggestTypical,
+  isMouseDown,
   onToggle,
   onLeave,
   onUseTypical,
@@ -283,11 +316,15 @@ function LiquidRow({
   const sugarRef = useRef<HTMLInputElement>(null)
   /** The name the 0% remark was dismissed for, so that a new name can bring it back. */
   const [dismissedName, setDismissedName] = useState<string | null>(null)
-  const showsRemark = suggestTypical && row.name !== dismissedName
+  const wantsRemark = suggestTypical && row.name !== dismissedName
+  // The remark moves the rows below, so it neither comes nor goes in the middle of a click.
+  const [showsRemark, setShowsRemark] = useState(wantsRemark)
+  if (showsRemark !== wantsRemark && !isMouseDown) setShowsRemark(wantsRemark)
   const toggleRef = useRef<HTMLButtonElement>(null)
   const boxesRef = useRef<HTMLDivElement>(null)
   const errorId = `error-${row.id}`
   const label = row.name || 'unnamed liquid'
+  const typical = describeTypical(row)
 
   useEffect(() => {
     if (!isOpen) return
@@ -354,10 +391,12 @@ function LiquidRow({
             type="button"
             className="min-h-7 rounded-md px-2.5 pb-1 text-left text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-expanded:text-foreground"
             aria-expanded={isOpen}
-            aria-label={`${label}: ${describeSolutes(row)}. Change`}
+            aria-label={`${label}: ${[describeSolutes(row), typical].filter(Boolean).join(', ')}. Change`}
             onClick={onToggle}
           >
             {describeSolutes(row)}
+            {/* A phone has no room for this, but shows it once open. */}
+            {typical && !isOpen && <span className="max-sm:hidden"> · {typical}</span>}
           </button>
         </div>
         <Input {...numberField('volume')} aria-label={`${label}, ml`} />
@@ -405,12 +444,12 @@ function LiquidRow({
               Use typical
             </Button>
           )}
-          {row.sugarIsTypical && row.acidIsTypical && <span>· typical</span>}
+          {typical && <span>· {typical}</span>}
         </div>
       )}
       {showsRemark && (
         <p className="flex flex-wrap items-center text-sm">
-          {label} is usually 0% ABV.
+          Usually 0% ABV.
           <Button
             variant="ghost"
             className="h-11 px-2 text-sm underline underline-offset-4"

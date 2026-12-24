@@ -268,7 +268,7 @@ describe('leaving sugar and acid', () => {
 })
 
 describe('a liquid that normally has no alcohol', () => {
-  const hint = () => screen.queryByText(/is usually 0% ABV/)
+  const hint = () => screen.queryByText(/usually 0% ABV/i)
 
   test('is pointed out once renamed, and can be set to typical', async () => {
     await user.keyboard('campari 30 25{Enter}')
@@ -276,7 +276,7 @@ describe('a liquid that normally has no alcohol', () => {
     await user.type(field('Name'), 'Simple syrup')
     expect(hint()).toBeNull()
     await user.keyboard('{Enter}')
-    expect(hint()?.textContent).toContain('Simple syrup is usually 0% ABV')
+    expect(hint()?.textContent).toContain('Usually 0% ABV')
     expect(field('Simple syrup, ABV %').value).toBe('25')
 
     await user.click(button('Use typical'))
@@ -293,6 +293,19 @@ describe('a liquid that normally has no alcohol', () => {
     await user.click(button(/^Simple syrup: /))
     await user.keyboard('600')
     expect(screen.getAllByRole('button', { name: 'Use typical' })).toHaveLength(1)
+  })
+
+  test('is not pointed out until a click is over, as it moves what is being clicked', async () => {
+    await user.keyboard('campari 30 25{Enter}gin 30 40{Enter}')
+    const [name] = screen.getAllByRole('textbox', { name: 'Name' })
+    await user.clear(name)
+    await user.type(name, 'Simple syrup')
+    await user.pointer({ keys: '[MouseLeft>]', target: button('Remove Gin') })
+    expect(document.activeElement).not.toBe(name)
+    expect(hint()).toBeNull()
+    await user.pointer({ keys: '[/MouseLeft]' })
+    expect(await screen.findByText(/usually 0% ABV/i)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Remove Gin' })).toBeNull()
   })
 
   test('can be dismissed, until it is renamed', async () => {
@@ -312,11 +325,26 @@ describe('a liquid that normally has no alcohol', () => {
 
     await user.clear(field('Name'))
     await user.type(field('Name'), 'Lime juice{Enter}')
-    expect(hint()?.textContent).toContain('Lime juice is usually 0% ABV')
+    expect(hint()?.textContent).toContain('Usually 0% ABV')
   })
 
   test('is not pointed out at 0%, nor are spirits and other names', async () => {
     await user.keyboard('water 20 0{Enter}gin 30 47{Enter}hard soda 100 5{Enter}')
     expect(hint()).toBeNull()
   })
+})
+
+test.each(['Clear', 'Remove Lemon juice'])('a row brought back after %s is closed', async (name) => {
+  await user.keyboard('lemon juice 20{Enter}')
+  await user.click(button(/^Lemon juice: /))
+  await user.click(button(name))
+  await user.click(undoButton())
+  expect(button(/^Lemon juice: /).getAttribute('aria-expanded')).toBe('false')
+  expect(document.activeElement).toBe(undoButton())
+})
+
+test('a unit other than g/L is kept and marked as wrong', async () => {
+  await user.keyboard('campari 30 25 sugar 250 g acid 1{Enter}')
+  expect(screen.getByText('Sugar must be from 0 to 1600 g/L.')).toBeTruthy()
+  expect(result()).toMatchObject({ perLitre: ['Unknown', '1.0 g/L'], issues: ['Check the sugar of Campari'] })
 })
