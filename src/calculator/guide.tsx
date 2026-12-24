@@ -1,4 +1,5 @@
 import { entryExamples } from './entry-examples.ts'
+import { typicalValues } from './typical.ts'
 
 export function Guide() {
   return (
@@ -49,12 +50,52 @@ export function Guide() {
           </ul>
         </GuideSection>
 
+        <GuideSection title="Sugar and acid">
+          <ul className="list-disc space-y-2 pl-5">
+            <li>
+              After the amount, type <b>sugar</b> or <b>acid</b> and a number in g/L, in either
+              order. If a label says g per 100 ml, multiply by 10.
+            </li>
+            <li>
+              Or click the small line under a name to open the boxes. <Key>Enter</Key> closes them.
+            </li>
+            <li>
+              The liquids below fill in typical values by themselves. The whole name has to match,
+              so tonic water and sloe gin stay blank.
+            </li>
+            <li>
+              Type over a typical value if you know better. <b>Use typical</b>, beside the boxes,
+              brings both back.
+            </li>
+          </ul>
+          <table className="w-full text-left">
+            <thead className="text-sm text-muted-foreground">
+              <tr className="border-b">
+                <th className="py-2 pr-4 font-normal">Typical values, g/L</th>
+                <th className="py-2 pr-4 text-right font-normal">Sugar</th>
+                <th className="py-2 text-right font-normal">Acid</th>
+              </tr>
+            </thead>
+            <tbody>
+              {typicalValues.map(({ names, sugar, acid }) => (
+                <tr key={names[0]} className="border-b align-top">
+                  <td className="py-2 pr-4">{names.join(', ')}</td>
+                  <td className="py-2 pr-4 text-right font-mono tabular-nums">{sugar}</td>
+                  <td className="py-2 text-right font-mono tabular-nums">{acid}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p>Syrup ratios are sugar to water by weight. Fresh juice varies from fruit to fruit.</p>
+        </GuideSection>
+
         <GuideSection title="Changing it">
           <ul className="list-disc space-y-2 pl-5">
             <li>Edit any name, amount or ABV in the list. The result updates as you type.</li>
             <li>
-              In an amount or ABV, <Key>↑</Key> and <Key>↓</Key> change it by 1 ml or 0.5%. Hold{' '}
-              <Key>Shift</Key> for 10 ml or 5%.
+              In a number box, <Key>↑</Key> and <Key>↓</Key> change it by 1 ml or 0.5%. Hold{' '}
+              <Key>Shift</Key> for 10 ml or 5%. Sugar changes by 5 g/L and acid by 1, or by 50 and
+              10 with <Key>Shift</Key>.
             </li>
             <li>
               <Key>Enter</Key> in the list takes you back to the box at the top.
@@ -80,6 +121,10 @@ export function Guide() {
               result says which liquid to look at.
             </li>
             <li>Type 0 for the ABV if there is no alcohol.</li>
+            <li>
+              A blank sugar or acid only makes that total unknown. The strength and volume still
+              work.
+            </li>
             <li>A value that is not possible, such as 250%, also counts as unknown.</li>
           </ul>
         </GuideSection>

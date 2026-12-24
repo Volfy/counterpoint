@@ -1,9 +1,21 @@
 import { describe, expect, test } from 'vitest'
-import { calculateMix } from './mix.ts'
+import { calculateMix, type Liquid } from './mix.ts'
+
+/** Sugar and acid are 0 unless given. */
+const mixOf = (liquids: Partial<Liquid>[]) =>
+  calculateMix(
+    liquids.map((liquid) => ({
+      volumeMl: 0,
+      abvPercent: 0,
+      sugarGPerL: 0,
+      acidGPerL: 0,
+      ...liquid,
+    })),
+  )
 
 describe('known drinks', () => {
   test('Negroni with 25 ml melted ice is 115 ml at about 21.7%', () => {
-    const mix = calculateMix([
+    const mix = mixOf([
       { volumeMl: 30, abvPercent: 43.1 }, // gin
       { volumeMl: 30, abvPercent: 25 }, // Campari
       { volumeMl: 30, abvPercent: 15 }, // sweet vermouth
@@ -14,7 +26,7 @@ describe('known drinks', () => {
   })
 
   test('60 ml rum plus 5 ml homemade amaro contains 25.3 ml alcohol', () => {
-    const mix = calculateMix([
+    const mix = mixOf([
       { volumeMl: 60, abvPercent: 40 },
       { volumeMl: 5, abvPercent: 26 },
     ])
@@ -22,7 +34,7 @@ describe('known drinks', () => {
   })
 
   test('sour with 50 ml melted ice is 155 ml at about 15.5%', () => {
-    const mix = calculateMix([
+    const mix = mixOf([
       { volumeMl: 60, abvPercent: 40 }, // spirit
       { volumeMl: 22.5, abvPercent: 0 }, // lemon
       { volumeMl: 22.5, abvPercent: 0 }, // syrup
@@ -33,7 +45,7 @@ describe('known drinks', () => {
   })
 
   test('30 ml of a 25% liqueur contains 7.5 ml alcohol', () => {
-    const mix = calculateMix([{ volumeMl: 30, abvPercent: 25 }])
+    const mix = mixOf([{ volumeMl: 30, abvPercent: 25 }])
     expect(mix.alcoholMl).toBeCloseTo(7.5)
   })
 })
@@ -46,7 +58,7 @@ describe('unknown ABV', () => {
     ['first', [unknown, known]],
     ['last', [known, unknown]],
   ])('makes the drink unknown but keeps its volume when listed %s', (_, liquids) => {
-    expect(calculateMix(liquids)).toEqual({
+    expect(mixOf(liquids)).toMatchObject({
       volumeMl: 80,
       alcoholMl: null,
       abvPercent: null,
@@ -54,7 +66,7 @@ describe('unknown ABV', () => {
   })
 
   test('does not matter for a 0 ml amount', () => {
-    const mix = calculateMix([known, { volumeMl: 0, abvPercent: null }])
+    const mix = mixOf([known, { volumeMl: 0, abvPercent: null }])
     expect(mix.volumeMl).toBe(60)
     expect(mix.alcoholMl).toBeCloseTo(24)
     expect(mix.abvPercent).toBeCloseTo(40)
@@ -64,25 +76,25 @@ describe('unknown ABV', () => {
 describe('unknown amount', () => {
   test('makes the volume and strength unknown', () => {
     expect(
-      calculateMix([
+      mixOf([
         { volumeMl: 30, abvPercent: 43.1 },
         { volumeMl: null, abvPercent: 40 },
       ]),
-    ).toEqual({ volumeMl: null, alcoholMl: null, abvPercent: null })
+    ).toMatchObject({ volumeMl: null, alcoholMl: null, abvPercent: null })
   })
 
   test('of a 0% liquid leaves the alcohol known', () => {
-    const mix = calculateMix([
+    const mix = mixOf([
       { volumeMl: 30, abvPercent: 40 },
       { volumeMl: null, abvPercent: 0 },
     ])
-    expect(mix).toEqual({ volumeMl: null, alcoholMl: 12, abvPercent: null })
+    expect(mix).toMatchObject({ volumeMl: null, alcoholMl: 12, abvPercent: null })
   })
 })
 
 describe('no alcohol or no liquid', () => {
   test('a drink without alcohol is 0%, not unknown', () => {
-    expect(calculateMix([{ volumeMl: 100, abvPercent: 0 }])).toEqual({
+    expect(mixOf([{ volumeMl: 100, abvPercent: 0 }])).toMatchObject({
       volumeMl: 100,
       alcoholMl: 0,
       abvPercent: 0,
@@ -93,7 +105,7 @@ describe('no alcohol or no liquid', () => {
     ['an empty recipe', []],
     ['a recipe with only 0 ml amounts', [{ volumeMl: 0, abvPercent: 40 }]],
   ])('%s has no ABV', (_, liquids) => {
-    expect(calculateMix(liquids)).toEqual({
+    expect(mixOf(liquids)).toMatchObject({
       volumeMl: 0,
       alcoholMl: 0,
       abvPercent: null,
@@ -102,28 +114,88 @@ describe('no alcohol or no liquid', () => {
 })
 
 test('100% ABV is allowed', () => {
-  expect(calculateMix([{ volumeMl: 30, abvPercent: 100 }]).abvPercent).toBeCloseTo(100)
+  expect(mixOf([{ volumeMl: 30, abvPercent: 100 }]).abvPercent).toBeCloseTo(100)
 })
 
 describe('impossible values are rejected', () => {
   test.each([-1, NaN, Infinity])('volume %s', (volumeMl) => {
-    expect(() => calculateMix([{ volumeMl, abvPercent: 40 }])).toThrow(RangeError)
+    expect(() => mixOf([{ volumeMl, abvPercent: 40 }])).toThrow(RangeError)
   })
 
   test.each([-1, 100.1, NaN, Infinity])('ABV %s', (abvPercent) => {
-    expect(() => calculateMix([{ volumeMl: 30, abvPercent }])).toThrow(RangeError)
+    expect(() => mixOf([{ volumeMl: 30, abvPercent }])).toThrow(RangeError)
   })
 
   test('even when the amount is 0 ml', () => {
-    expect(() => calculateMix([{ volumeMl: 0, abvPercent: 101 }])).toThrow(RangeError)
+    expect(() => mixOf([{ volumeMl: 0, abvPercent: 101 }])).toThrow(RangeError)
   })
 
   test('even after a liquid with unknown ABV', () => {
     expect(() =>
-      calculateMix([
+      mixOf([
         { volumeMl: 30, abvPercent: null },
         { volumeMl: 30, abvPercent: 101 },
       ]),
     ).toThrow(RangeError)
+  })
+})
+
+describe('sugar and acid', () => {
+  const gin = { volumeMl: 60, abvPercent: 40 }
+  const lemon = { volumeMl: 22.5, sugarGPerL: 25, acidGPerL: 48 }
+  const syrup = { volumeMl: 22.5, sugarGPerL: 615 }
+  const ice = { volumeMl: 50 }
+
+  test('a gin sour has 14.4 g sugar and 1.08 g acid in 155 ml', () => {
+    const mix = mixOf([gin, lemon, syrup, ice])
+    expect(mix.sugarG).toBeCloseTo(14.4)
+    expect(mix.sugarGPerL).toBeCloseTo(92.9, 1)
+    expect(mix.acidG).toBeCloseTo(1.08)
+    expect(mix.acidGPerL).toBeCloseTo(6.97)
+    // Sugar in a syrup is already part of its volume.
+    expect(mix.volumeMl).toBeCloseTo(155)
+    expect(mix.abvPercent).toBeCloseTo(15.5, 1)
+  })
+
+  test('water dilutes them without changing the totals', () => {
+    const mix = mixOf([{ ...lemon, volumeMl: 100 }, { volumeMl: 100 }])
+    expect(mix).toMatchObject({ sugarG: 2.5, sugarGPerL: 12.5, acidG: 4.8, acidGPerL: 24 })
+  })
+
+  test('unknown sugar leaves the strength and acid known', () => {
+    expect(mixOf([{ ...gin, sugarGPerL: null }, { ...lemon, volumeMl: 60 }])).toMatchObject({
+      abvPercent: 20,
+      sugarG: null,
+      sugarGPerL: null,
+      acidGPerL: 24,
+    })
+  })
+
+  test('unknown acid leaves the strength and sugar known', () => {
+    expect(mixOf([{ ...gin, acidGPerL: null }, { ...lemon, volumeMl: 60 }])).toMatchObject({
+      abvPercent: 20,
+      sugarGPerL: 12.5,
+      acidG: null,
+      acidGPerL: null,
+    })
+  })
+
+  test('unknown values do not matter for a 0 ml amount', () => {
+    const none = { volumeMl: 0, sugarGPerL: null, acidGPerL: null }
+    expect(mixOf([none, { volumeMl: 100 }])).toMatchObject({ sugarGPerL: 0, acidGPerL: 0 })
+  })
+
+  test('an unknown amount of a liquid without sugar keeps the grams known', () => {
+    const mix = mixOf([{ ...syrup, volumeMl: 100 }, { volumeMl: null }])
+    expect(mix).toMatchObject({ sugarG: 61.5, sugarGPerL: null })
+  })
+
+  test('have no concentration when there is no liquid', () => {
+    expect(mixOf([])).toMatchObject({ sugarG: 0, sugarGPerL: null, acidG: 0, acidGPerL: null })
+  })
+
+  test.each([-1, 1601, NaN, Infinity])('%s g/L is rejected', (value) => {
+    expect(() => mixOf([{ volumeMl: 30, sugarGPerL: value }])).toThrow(RangeError)
+    expect(() => mixOf([{ volumeMl: 30, acidGPerL: value }])).toThrow(RangeError)
   })
 })

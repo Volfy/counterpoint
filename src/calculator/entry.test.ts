@@ -2,10 +2,15 @@ import { expect, test } from 'vitest'
 import readme from '../../README.md?raw'
 import { describeEntry, parseEntry } from './entry.ts'
 import { entryExamples } from './entry-examples.ts'
+import { typicalValues } from './typical.ts'
 
 test.each(entryExamples)('the guide is right that "$type" reads as "$reads"', ({ type, reads }) => {
   expect(describeEntry(parseEntry(type)!)).toBe(reads)
   expect(readme).toContain(`| \`${type}\` | ${reads} |`)
+})
+
+test.each(typicalValues)('README.md lists the typical values of $names', ({ names, sugar, acid }) => {
+  expect(readme).toContain(`| ${names.join(', ')} | ${sugar} | ${acid} |`)
 })
 
 test.each([
@@ -36,15 +41,41 @@ test.each([
   ['gin 30,4', 'Gin, 30.4 ml, ABV unknown'],
   ['bitters .5', 'Bitters, .5 ml, ABV unknown'],
   // Obvious alcohol-free liquids
-  ['lemon juice 22.5', 'Lemon juice, 22.5 ml, 0%'],
+  ['lemon juice 22.5', 'Lemon juice, 22.5 ml, 0%, sugar 25 g/L (typical), acid 48 g/L (typical)'],
   ['Water', 'Water, no amount, 0%'],
   ['hard soda 100 5', 'Hard soda, 100 ml, 5%'],
   ['ice wine 60', 'Ice wine, 60 ml, ABV unknown'],
   ['juicer 60', 'Juicer, 60 ml, ABV unknown'],
+  // Sugar and acid
+  ['campari 30 25 acid 1 sugar 250', 'Campari, 30 ml, 25%, sugar 250 g/L, acid 1 g/L'],
+  ['30 ml campari 25% sugar 250', 'Campari, 30 ml, 25%, sugar 250 g/L'],
+  ['campari, 30, 25, sugar 250 g/L, acid 1,5 g/l', 'Campari, 30 ml, 25%, sugar 250 g/L, acid 1.5 g/L'],
+  ['campari 30 sugar 240 sugar 250', 'Campari, 30 ml, ABV unknown, sugar 250 g/L'],
+  ['gin 30 40 sugar 0', 'Gin, 30 ml, 40%, sugar 0 g/L'],
+  ['campari 30 25 sugar', 'Campari, 30 ml, 25%'],
+  ['campari 30 25 sugar 250 acid', 'Campari, 30 ml, 25%, sugar 250 g/L'],
+  // Sugar and acid in names
+  ['brown sugar 20', 'Brown sugar, 20 ml, ABV unknown'],
+  ['30 ml brown sugar', 'Brown sugar, 30 ml, ABV unknown'],
+  ['citric acid 5', 'Citric acid, 5 ml, ABV unknown'],
+  ['sugar 5', 'Sugar, 5 ml, ABV unknown'],
+  // Typical values need the whole name
+  ['Lime  Juice 20', 'Lime Juice, 20 ml, 0%, sugar 17 g/L (typical), acid 46 g/L (typical)'],
+  ['2:1 syrup 10', '2:1 syrup, 10 ml, 0%, sugar 885 g/L (typical)'],
+  ['syrup 10', 'Syrup, 10 ml, 0%'],
 ])('"%s" reads as "%s"', (line, reads) => {
   expect(describeEntry(parseEntry(line)!)).toBe(reads)
 })
 
 test.each(['', '   '])('nothing to add for "%s"', (line) => {
   expect(parseEntry(line)).toBeNull()
+})
+
+test.each([
+  ['gin 30', '0'],
+  ['sloe gin 30', ''],
+  ['tonic water 100', ''],
+  ['soda water 100', '0'],
+])('"%s" starts with sugar "%s"', (line, sugar) => {
+  expect(parseEntry(line)!.sugar).toBe(sugar)
 })

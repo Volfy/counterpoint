@@ -7,4 +7,9 @@ export const entryExamples = [
   { type: '30 ml gin 40%', reads: 'Gin, 30 ml, 40%' },
   { type: 'Absinth 66 5ml', reads: 'Absinth 66, 5 ml, ABV unknown' },
   { type: 'melted ice 25', reads: 'Melted ice, 25 ml, 0%' },
+  { type: 'campari 30 25 sugar 250', reads: 'Campari, 30 ml, 25%, sugar 250 g/L' },
+  {
+    type: 'lemon juice 20 acid 55',
+    reads: 'Lemon juice, 20 ml, 0%, sugar 25 g/L (typical), acid 55 g/L',
+  },
 ]

@@ -6,26 +6,39 @@ import { MixResult, MixSummary } from '@/components/mix-result'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
-  describeIssue,
+  canUseTypical,
+  describeIssues,
+  describeSolutes,
   drinkReducer,
   emptyDrink,
+  FIELD_MAX,
   nudge,
   readRow,
   type DrinkAction,
   type Field,
+  type NumberField,
   type Row,
 } from './drink.ts'
-import { describeEntry, parseEntry } from './entry.ts'
+import { describeEntry, parseEntry, type Entry } from './entry.ts'
 import { Guide } from './guide.tsx'
 
 const negroni = ['Gin 30 43.1', 'Campari 30 25', 'Sweet vermouth 30 15', 'Melted ice 25']
   .map(parseEntry)
   .filter((entry) => entry !== null)
 
+const ginSour = ['Gin 60 40', 'Lemon juice 22.5', '1:1 syrup 22.5', 'Melted ice 50']
+  .map(parseEntry)
+  .filter((entry) => entry !== null)
+
+/** What one press of an arrow key adds or takes away. Shift makes it ten times that. */
+const STEP: Record<NumberField, number> = { volume: 1, abv: 0.5, sugar: 5, acid: 1 }
+
 export function Calculator() {
   const [drink, dispatch] = useReducer(drinkReducer, emptyDrink)
   const [line, setLine] = useState('')
   const [announcement, setAnnouncement] = useState('')
+  /** The row whose sugar and acid can be changed. One at a time keeps the list short. */
+  const [openId, setOpenId] = useState<number | null>(null)
   const entryRef = useRef<HTMLInputElement>(null)
 
   const entry = parseEntry(line)
@@ -33,7 +46,7 @@ export function Calculator() {
   const canRedo = drink.future.length > 0
 
   const mix = calculateMix(drink.rows.map((row) => readRow(row).liquid))
-  const issues = drink.rows.map(describeIssue).filter((issue) => issue !== null)
+  const issues = describeIssues(drink.rows)
 
   /**
    * Keeps typing useful after a change: the focused number is selected again so
@@ -67,9 +80,9 @@ export function Calculator() {
     entryRef.current?.focus()
   }
 
-  function fillInNegroni() {
-    dispatch({ type: 'add', entries: negroni })
-    setAnnouncement('Added a Negroni')
+  function fillIn(name: string, entries: Entry[]) {
+    dispatch({ type: 'add', entries })
+    setAnnouncement(`Added ${name}`)
     entryRef.current?.focus()
   }
 
@@ -111,7 +124,7 @@ export function Calculator() {
                 ref={entryRef}
                 value={line}
                 onChange={(event) => setLine(event.target.value)}
-                aria-label="Add a liquid: name, ml, ABV"
+                aria-label="Add a liquid: name, ml, ABV, sugar, acid"
                 aria-describedby="entry-preview"
                 placeholder="gin 30 43.1"
                 autoComplete="off"
@@ -123,7 +136,7 @@ export function Calculator() {
               </Button>
             </div>
             <p id="entry-preview" className="mt-2 min-h-6 text-muted-foreground">
-              {entry ? describeEntry(entry) : 'Name, ml, ABV %'}
+              {entry ? describeEntry(entry) : 'Name, ml, ABV %. Sugar and acid if you like.'}
             </p>
           </form>
 
@@ -140,12 +153,21 @@ export function Calculator() {
                   <LiquidRow
                     key={row.id}
                     row={row}
+                    isOpen={row.id === openId}
+                    onToggle={() => setOpenId(row.id === openId ? null : row.id)}
                     onEdit={(field, value) => dispatch({ type: 'edit', id: row.id, field, value })}
                     onNudge={(field, value) =>
                       dispatchAndRefocus({ type: 'edit', id: row.id, field, value })
                     }
                     onFinishEditing={() => dispatch({ type: 'finishEditing' })}
-                    onEnter={() => entryRef.current?.focus()}
+                    onUseTypical={() => {
+                      dispatchAndRefocus({ type: 'useTypical', id: row.id })
+                      setAnnouncement(`Using typical sugar and acid for ${row.name}`)
+                    }}
+                    onEnter={() => {
+                      entryRef.current?.focus()
+                      setOpenId(null)
+                    }}
                     onRemove={() => {
                       dispatch({ type: 'remove', id: row.id })
                       setAnnouncement(`Removed ${row.name}`)
@@ -160,9 +182,17 @@ export function Calculator() {
               <button
                 type="button"
                 className="text-foreground underline underline-offset-4"
-                onClick={fillInNegroni}
+                onClick={() => fillIn('a Negroni', negroni)}
               >
                 Fill in a Negroni
+              </button>{' '}
+              or{' '}
+              <button
+                type="button"
+                className="text-foreground underline underline-offset-4"
+                onClick={() => fillIn('a gin sour', ginSour)}
+              >
+                a gin sour
               </button>
             </p>
           )}
@@ -211,6 +241,10 @@ function HistoryButton(props: HistoryButtonProps) {
 
 type LiquidRowProps = {
   row: Row
+  /** Whether sugar and acid can be changed. */
+  isOpen: boolean
+  onToggle: () => void
+  onUseTypical: () => void
   onEdit: (field: Field, value: string) => void
   onNudge: (field: Field, value: string) => void
   onFinishEditing: () => void
@@ -220,25 +254,30 @@ type LiquidRowProps = {
 
 function LiquidRow({
   row,
+  isOpen,
+  onToggle,
+  onUseTypical,
   onEdit,
   onNudge,
   onFinishEditing,
   onEnter,
   onRemove,
 }: LiquidRowProps) {
-  const { volumeError, abvError } = readRow(row)
+  const { errors } = readRow(row)
+  const errorText = Object.values(errors).join('. ')
+  const sugarRef = useRef<HTMLInputElement>(null)
   const errorId = `error-${row.id}`
   const label = row.name || 'unnamed liquid'
 
-  function numberField(name: 'volume' | 'abv', error: string | null, step: number, max?: number) {
+  function numberField(name: NumberField) {
     return {
       value: row[name],
       placeholder: '?',
       autoComplete: 'off',
       inputMode: 'decimal' as const,
-      'aria-invalid': error !== null,
-      'aria-describedby': error ? errorId : undefined,
-      className: 'h-11 w-16 bg-card text-right font-mono tabular-nums sm:w-18 md:text-base',
+      'aria-invalid': errors[name] !== undefined,
+      'aria-describedby': errors[name] ? errorId : undefined,
+      className: 'h-11 w-16 bg-card text-right text-foreground font-mono tabular-nums sm:w-18 md:text-base',
       onChange: (event: React.ChangeEvent<HTMLInputElement>) => onEdit(name, event.target.value),
       onBlur: onFinishEditing,
       onFocus: (event: React.FocusEvent<HTMLInputElement>) => event.target.select(),
@@ -246,8 +285,8 @@ function LiquidRow({
         if (event.key === 'Enter') onEnter()
         if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
         event.preventDefault()
-        const size = event.shiftKey ? step * 10 : step
-        const value = nudge(row[name], event.key === 'ArrowUp' ? size : -size, max)
+        const size = STEP[name] * (event.shiftKey ? 10 : 1)
+        const value = nudge(row[name], event.key === 'ArrowUp' ? size : -size, FIELD_MAX[name])
         if (value !== row[name]) onNudge(name, value)
       },
     }
@@ -257,7 +296,7 @@ function LiquidRow({
     // Keep keyboard users in the list instead of losing their place.
     const item = event.currentTarget.closest('li')
     const neighbour = item?.nextElementSibling ?? item?.previousElementSibling
-    if (neighbour) neighbour.querySelector('button')?.focus()
+    if (neighbour) neighbour.querySelector<HTMLElement>('[data-remove]')?.focus()
     else onEnter()
     onRemove()
   }
@@ -265,26 +304,71 @@ function LiquidRow({
   return (
     <li className="border-b py-1.5">
       <div className="flex items-center gap-1.5 sm:gap-2">
-        <NameField
-          value={row.name}
-          onChange={(value) => onEdit('name', value)}
-          onBlur={onFinishEditing}
-          onEnter={onEnter}
-        />
-        <Input {...numberField('volume', volumeError, 1)} aria-label={`${label}, ml`} />
-        <Input {...numberField('abv', abvError, 0.5, 100)} aria-label={`${label}, ABV %`} />
+        <div className="-ml-2.5 min-w-0 flex-1">
+          <NameField
+            value={row.name}
+            onChange={(value) => onEdit('name', value)}
+            onBlur={onFinishEditing}
+            onEnter={onEnter}
+          />
+          <button
+            type="button"
+            className="min-h-7 rounded-md px-2.5 pb-1 text-left text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-expanded:text-foreground"
+            aria-expanded={isOpen}
+            aria-label={`${label}: ${describeSolutes(row)}. Change`}
+            onClick={onToggle}
+          >
+            {describeSolutes(row)}
+          </button>
+        </div>
+        <Input {...numberField('volume')} aria-label={`${label}, ml`} />
+        <Input {...numberField('abv')} aria-label={`${label}, ABV %`} />
         <Button
           variant="ghost"
           className="size-11 text-muted-foreground"
           aria-label={`Remove ${label}`}
+          data-remove
           onClick={remove}
         >
           <X />
         </Button>
       </div>
-      {(volumeError || abvError) && (
+      {isOpen && (
+        <div className="flex flex-wrap items-center gap-x-2 pt-1 pb-1.5 text-sm text-muted-foreground">
+          <label className="flex items-center gap-2">
+            Sugar
+            <Input
+              {...numberField('sugar')}
+              ref={sugarRef}
+              autoFocus
+              aria-label={`${label}, sugar g/L`}
+            />
+          </label>
+          <label className="flex items-center gap-2">
+            Acid
+            <Input {...numberField('acid')} aria-label={`${label}, acid g/L`} />
+          </label>
+          g/L
+          {canUseTypical(row) ? (
+            <Button
+              variant="ghost"
+              className="h-11 px-2 text-sm text-foreground underline underline-offset-4"
+              onClick={() => {
+                // The button goes away once used, so move on before it does.
+                sugarRef.current?.focus()
+                onUseTypical()
+              }}
+            >
+              Use typical
+            </Button>
+          ) : (
+            row.sugarIsTypical && <span>· typical</span>
+          )}
+        </div>
+      )}
+      {errorText && (
         <p id={errorId} className="pb-1 text-sm text-destructive">
-          {[volumeError, abvError].filter(Boolean).join('. ')}.
+          {errorText}.
         </p>
       )}
     </li>
@@ -300,9 +384,9 @@ type NameFieldProps = {
 
 /** Wraps long names, so it is always clear which liquid this is. */
 function NameField({ value, onChange, onBlur, onEnter }: NameFieldProps) {
-  const text = 'col-start-1 row-start-1 px-2.5 py-2 wrap-anywhere whitespace-pre-wrap'
+  const text = 'col-start-1 row-start-1 px-2.5 py-1 wrap-anywhere whitespace-pre-wrap'
   return (
-    <div className="-ml-2.5 grid min-h-11 min-w-0 flex-1 leading-6">
+    <div className="grid leading-6">
       {/* A hidden copy of the text gives the box its height. */}
       <span aria-hidden className={`${text} invisible border`}>
         {value}{' '}
