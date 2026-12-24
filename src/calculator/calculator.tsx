@@ -21,7 +21,7 @@ import {
   type NumberField,
   type Row,
 } from './drink.ts'
-import { describeEntry, parseEntry, type Entry } from './entry.ts'
+import { describeAddedMl, describeEntry, isDrySugar, isSugar, parseEntry, type Entry, type Unit } from './entry.ts'
 import { Guide } from './guide.tsx'
 
 const negroni = ['Gin 30 43.1', 'Campari 30 25', 'Sweet vermouth 30 15', 'Melted ice 25']
@@ -33,7 +33,7 @@ const ginSour = ['Gin 60 40', 'Lemon juice 22.5', '1:1 syrup 22.5', 'Melted ice 
   .filter((entry) => entry !== null)
 
 /** What one press of an arrow key adds or takes away. Shift makes it ten times that. */
-const STEP: Record<NumberField, number> = { volume: 1, abv: 0.5, sugar: 5, acid: 1 }
+const STEP: Record<NumberField, number> = { amount: 1, abv: 0.5, sugar: 5, acid: 1 }
 
 export function Calculator() {
   const [drink, dispatch] = useReducer(drinkReducer, emptyDrink)
@@ -50,7 +50,7 @@ export function Calculator() {
   const canUndo = drink.past.length > 0
   const canRedo = drink.future.length > 0
 
-  const mix = calculateMix(drink.rows.map((row) => readRow(row).liquid))
+  const mix = calculateMix(drink.rows.map((row) => readRow(row).ingredient))
   const issues = describeIssues(drink.rows)
 
   /**
@@ -129,7 +129,7 @@ export function Calculator() {
                 ref={entryRef}
                 value={line}
                 onChange={(event) => setLine(event.target.value)}
-                aria-label="Add a liquid: name, ml, ABV, sugar, acid"
+                aria-label="Add a liquid or sugar: name, amount, ABV, sugar, acid"
                 aria-describedby="entry-preview"
                 placeholder="gin 30 43.1"
                 autoComplete="off"
@@ -141,19 +141,19 @@ export function Calculator() {
               </Button>
             </div>
             <p id="entry-preview" className="mt-2 min-h-6 text-muted-foreground">
-              {entry ? describeEntry(entry) : 'Name, ml, ABV %. Sugar and acid if you like.'}
+              {entry ? describeEntry(entry) : 'Name, ml, ABV %. For dry sugar: sugar 100g'}
             </p>
           </form>
 
           {drink.rows.length > 0 ? (
             <div className="mt-4">
               <div className="flex gap-1.5 border-b pb-2 text-sm sm:gap-2 text-muted-foreground" aria-hidden>
-                <span className="flex-1">Liquid</span>
-                <span className="w-16 pr-2.5 text-right sm:w-18">ml</span>
-                <span className="w-16 pr-2.5 text-right sm:w-18">ABV %</span>
+                <span className="flex-1">Ingredient</span>
+                <span className="w-20 pr-1.5 text-right sm:w-24">Amount</span>
+                <span className="w-15 pr-2 text-right sm:w-18">ABV %</span>
                 <span className="w-11" />
               </div>
-              <ul aria-label="Liquids">
+              <ul aria-label="Ingredients">
                 {drink.rows.map((row) => (
                   <LiquidRow
                     key={row.id}
@@ -174,6 +174,10 @@ export function Calculator() {
                     }
                     isMouseDown={isMouseDown}
                     onFinishEditing={() => dispatch({ type: 'finishEditing' })}
+                    onSetUnit={(unit) => {
+                      dispatch({ type: 'setUnit', id: row.id, unit })
+                      setAnnouncement(`${row.name} is in ${unit}`)
+                    }}
                     onUseTypical={() => {
                       dispatchAndRefocus({ type: 'useTypical', id: row.id })
                       setAnnouncement(`Using typical values for ${row.name}`)
@@ -290,6 +294,7 @@ type LiquidRowProps = {
   /** Called after clicking or tabbing away from sugar and acid. */
   onLeave: () => void
   onUseTypical: () => void
+  onSetUnit: (unit: Unit) => void
   onEdit: (field: Field, value: string) => void
   onNudge: (field: Field, value: string) => void
   onFinishEditing: () => void
@@ -305,13 +310,16 @@ function LiquidRow({
   onToggle,
   onLeave,
   onUseTypical,
+  onSetUnit,
   onEdit,
   onNudge,
   onFinishEditing,
   onEnter,
   onRemove,
 }: LiquidRowProps) {
-  const { errors } = readRow(row)
+  const { amount, errors } = readRow(row)
+  const isDry = isDrySugar(row)
+  const otherUnit = row.unit === 'g' ? 'ml' : 'g'
   const errorText = Object.values(errors).join('. ')
   const sugarRef = useRef<HTMLInputElement>(null)
   /** The name the 0% remark was dismissed for, so that a new name can bring it back. */
@@ -352,7 +360,7 @@ function LiquidRow({
       inputMode: 'decimal' as const,
       'aria-invalid': errors[name] !== undefined,
       'aria-describedby': errors[name] ? errorId : undefined,
-      className: 'h-11 w-16 bg-card text-right text-foreground font-mono tabular-nums sm:w-18 md:text-base',
+      className: 'h-11 w-15 bg-card px-2 text-right text-foreground font-mono tabular-nums sm:w-18 md:text-base',
       onChange: (event: React.ChangeEvent<HTMLInputElement>) => onEdit(name, event.target.value),
       onBlur: onFinishEditing,
       onFocus: (event: React.FocusEvent<HTMLInputElement>) => event.target.select(),
@@ -386,21 +394,55 @@ function LiquidRow({
             onBlur={onFinishEditing}
             onEnter={onEnter}
           />
-          <button
-            ref={toggleRef}
-            type="button"
-            className="min-h-7 rounded-md px-2.5 pb-1 text-left text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-expanded:text-foreground"
-            aria-expanded={isOpen}
-            aria-label={`${label}: ${[describeSolutes(row), typical].filter(Boolean).join(', ')}. Change`}
-            onClick={onToggle}
-          >
-            {describeSolutes(row)}
-            {/* A phone has no room for this, but shows it once open. */}
-            {typical && !isOpen && <span className="max-sm:hidden"> · {typical}</span>}
-          </button>
+          {isDry ? (
+            <p className="min-h-7 px-2.5 pb-1 text-sm text-muted-foreground first-letter:uppercase">
+              {(amount !== null && describeAddedMl(amount)) || 'dry sugar'}
+            </p>
+          ) : (
+            <button
+              ref={toggleRef}
+              type="button"
+              className="min-h-7 rounded-md px-2.5 pb-1 text-left text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-expanded:text-foreground"
+              aria-expanded={isOpen}
+              aria-label={`${label}: ${[describeSolutes(row), typical].filter(Boolean).join(', ')}. Change`}
+              onClick={onToggle}
+            >
+              {describeSolutes(row)}
+              {/* A phone has no room for this, but shows it once open. */}
+              {typical && !isOpen && <span className="max-sm:hidden"> · {typical}</span>}
+            </button>
+          )}
         </div>
-        <Input {...numberField('volume')} aria-label={`${label}, ml`} />
-        <Input {...numberField('abv')} aria-label={`${label}, ABV %`} />
+        <div className="relative">
+          <Input
+            {...numberField('amount')}
+            aria-label={`${label}, ${row.unit}`}
+            className={`${numberField('amount').className} w-20 pr-6.5 pl-0.5 sm:w-24`}
+          />
+          {isSugar(row.name) || row.unit === 'g' ? (
+            // A phone's number keypad has no letters to type a unit with.
+            <button
+              type="button"
+              className="absolute inset-y-0 right-0 w-6.5 rounded-r-md text-sm underline decoration-dotted underline-offset-4 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+              aria-label={`${label} is in ${row.unit}. Change to ${otherUnit}`}
+              onClick={() => onSetUnit(otherUnit)}
+            >
+              {row.unit}
+            </button>
+          ) : (
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-y-0 right-0 flex w-6.5 items-center justify-center text-sm text-muted-foreground"
+            >
+              ml
+            </span>
+          )}
+        </div>
+        {isDry ? (
+          <span className="w-15 sm:w-18" />
+        ) : (
+          <Input {...numberField('abv')} aria-label={`${label}, ABV %`} />
+        )}
         <Button
           variant="ghost"
           className="size-11 text-muted-foreground"
@@ -411,7 +453,7 @@ function LiquidRow({
           <X />
         </Button>
       </div>
-      {isOpen && (
+      {isOpen && !isDry && (
         <div
           ref={boxesRef}
           className="flex flex-wrap items-center gap-x-2 pt-1 pb-1.5 text-sm text-muted-foreground"

@@ -8,6 +8,11 @@ export type Liquid = {
   acidGPerL: number | null
 }
 
+/** Sugar added dry, by weight. It is taken to dissolve completely. */
+export type DrySugar = {
+  sugarG: number | null
+}
+
 export type Mix = {
   /** `null` when any amount is unknown. */
   volumeMl: number | null
@@ -25,20 +30,34 @@ export type Mix = {
 export const MAX_G_PER_L = 1600
 
 /**
- * Estimates the volume, strength, sugar and acid of liquids mixed together.
+ * How much 1 g of dissolved sugar adds to the volume. The USDA sucrose table
+ * (Technical Procedures Manual, Appendix XV, May 2025) gives 0.616 ml at 10% sugar
+ * and 0.630 ml at 66.7%, in water at 20 °C.
+ */
+export const SUGAR_ML_PER_G = 0.62
+
+/**
+ * Estimates the volume, strength, sugar and acid of liquids and dry sugar mixed together.
  *
  * Volumes are simply added. Real alcohol and water shrink slightly when mixed:
  * negligible in cocktails, but around 2% when strong spirit is diluted with
  * water, as in a homemade liqueur. Sugar and acid are already part of the volume
- * of the liquid they are in, so they add none of their own.
+ * of the liquid they are in, so they add none of their own. Dry sugar does.
  */
-export function calculateMix(liquids: readonly Liquid[]): Mix {
+export function calculateMix(ingredients: readonly (Liquid | DrySugar)[]): Mix {
   let volumeMl: number | null = 0
   let alcoholMl: number | null = 0
   let sugarG: number | null = 0
   let acidG: number | null = 0
 
-  for (const liquid of liquids) {
+  for (const ingredient of ingredients) {
+    if ('sugarG' in ingredient) {
+      assertAmount('Sugar', ingredient.sugarG, 'g')
+      volumeMl = add(volumeMl, dissolvedSugarMl(ingredient.sugarG))
+      sugarG = add(sugarG, ingredient.sugarG)
+      continue
+    }
+    const liquid = ingredient
     assertValid(liquid)
     volumeMl = add(volumeMl, liquid.volumeMl)
     alcoholMl = add(alcoholMl, contentOf(liquid.volumeMl, liquid.abvPercent, 100))
@@ -55,6 +74,10 @@ export function calculateMix(liquids: readonly Liquid[]): Mix {
     sugarGPerL: concentration(sugarG, volumeMl, 1000),
     acidGPerL: concentration(acidG, volumeMl, 1000),
   }
+}
+
+export function dissolvedSugarMl(sugarG: number | null) {
+  return sugarG === null ? null : sugarG * SUGAR_ML_PER_G
 }
 
 /** Unknown plus anything is unknown. */
@@ -74,9 +97,7 @@ function concentration(total: number | null, volumeMl: number | null, perMl: num
 }
 
 function assertValid({ volumeMl, abvPercent, sugarGPerL, acidGPerL }: Liquid) {
-  if (volumeMl !== null && !(volumeMl >= 0 && volumeMl < Infinity)) {
-    throw new RangeError(`Volume must be 0 ml or more, got ${volumeMl}`)
-  }
+  assertAmount('Volume', volumeMl, 'ml')
   if (abvPercent !== null && !(abvPercent >= 0 && abvPercent <= 100)) {
     throw new RangeError(`ABV must be between 0 and 100%, got ${abvPercent}`)
   }
@@ -84,5 +105,11 @@ function assertValid({ volumeMl, abvPercent, sugarGPerL, acidGPerL }: Liquid) {
     if (value !== null && !(value >= 0 && value <= MAX_G_PER_L)) {
       throw new RangeError(`${name} must be between 0 and ${MAX_G_PER_L} g/L, got ${value}`)
     }
+  }
+}
+
+function assertAmount(name: string, amount: number | null, unit: string) {
+  if (amount !== null && !(amount >= 0 && amount < Infinity)) {
+    throw new RangeError(`${name} must be 0 ${unit} or more, got ${amount}`)
   }
 }

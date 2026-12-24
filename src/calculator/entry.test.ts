@@ -76,10 +76,27 @@ test.each([
   ['campari 30 25 250 g sugar', 'Campari, 30 ml, 25%, sugar must be in g/L, not 250g'],
   ['syrup 20 acid 4,8 %', 'Syrup, 20 ml, 0%, acid must be in g/L, not 4.8%'],
   // Sugar and acid in names
-  ['brown sugar 20', 'Brown sugar, 20 ml, ABV unknown'],
+  // Dry sugar
+  ['100 g sugar', 'Sugar, 100 g, adds 62 ml'],
+  ['100g light brown sugar', 'Light brown sugar, 100 g, adds 62 ml'],
+  ['sugar, 7,5 g', 'Sugar, 7.5 g, adds 4.7 ml'],
+  ['brown sugar 20', 'Brown sugar, 20 g, adds 12.4 ml'],
+  ['vanilla sugar 20g', 'Vanilla sugar, 20 g, adds 12.4 ml'],
+  ['sugar', 'Sugar, no amount'],
+  ['sugar 1kg', 'Sugar, 1000 g, adds 620 ml'],
+  ['1,1 kg sugar', 'Sugar, 1100 g, adds 682 ml'],
+  ['sugar 100 grams', 'Sugar, 100 g, adds 62 ml'],
+  ['sugar 100 gr', 'Sugar, 100 g, adds 62 ml'],
+  ['sugar 100g 40', 'Sugar, 100 g, adds 62 ml, ignoring 40%'],
+  ['sugar 100g sugar 3 acid 5', 'Sugar, 100 g, adds 62 ml, ignoring sugar 3 and acid 5'],
+  ['sugar 100g acid', 'Sugar, 100 g, adds 62 ml, ignoring acid'],
+  // Nothing else can be in g yet
+  ['brandy 300 g 40', 'Brandy, 300 g (only sugar can be in g for now), 40%'],
+  ['gentian 1.2g', 'Gentian, 1.2 g (only sugar can be in g for now), ABV unknown'],
   ['30 ml brown sugar', 'Brown sugar, 30 ml, ABV unknown'],
   ['citric acid 5', 'Citric acid, 5 ml, ABV unknown'],
-  ['sugar 5', 'Sugar, 5 ml, ABV unknown'],
+  ['sugar 5', 'Sugar, 5 g, adds 3.1 ml'],
+  ['sugar 5ml', 'Sugar, 5 ml, ABV unknown'],
   // Typical values need the whole name
   ['Lime  Juice 20', 'Lime Juice, 20 ml, 0%, sugar 17 g/L (typical), acid 46 g/L (typical)'],
   ['2:1 syrup 10', '2:1 syrup, 10 ml, 0%, sugar 885 g/L (typical)'],
@@ -96,7 +113,7 @@ test('typing the guide\'s example never shows a wrong ABV, sugar or acid', () =>
     // Only whole words: "suga" cannot be told from a name.
     if (/ (s|su|sug|suga|a|ac|aci)$/.test(typed)) continue
     const entry = parseEntry(typed)!
-    expect(entry, typed).toMatchObject({ name: 'Campari', volume: '30', abv: '25' })
+    expect(entry, typed).toMatchObject({ name: 'Campari', amount: '30', abv: '25' })
     expect('250'.startsWith(entry.sugar), typed).toBe(true)
     expect('1'.startsWith(entry.acid), typed).toBe(true)
   }

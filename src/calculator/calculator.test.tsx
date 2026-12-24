@@ -12,7 +12,7 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-const entryBox = () => screen.getByRole('textbox', { name: /add a liquid/i })
+const entryBox = () => screen.getByRole('textbox', { name: /add a liquid or sugar/i })
 const field = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name })
 const undoButton = () => screen.getByRole('button', { name: 'Undo' })
 
@@ -347,4 +347,44 @@ test('a unit other than g/L is kept and marked as wrong', async () => {
   await user.keyboard('campari 30 25 sugar 250 g acid 1{Enter}')
   expect(screen.getByText('Sugar must be from 0 to 1600 g/L.')).toBeTruthy()
   expect(result()).toMatchObject({ perLitre: ['Unknown', '1.0 g/L'], issues: ['Check the sugar of Campari'] })
+})
+
+describe('dry sugar', () => {
+  test('makes syrup with water, and has only an amount to fill in', async () => {
+    await user.keyboard('water 100{Enter}sugar 100g{Enter}')
+    expect(result()).toMatchObject({
+      values: ['0.0%', '162.0 ml', '0.0 ml'],
+      perLitre: ['617 g/L', '0.0 g/L'],
+      issues: [],
+    })
+    expect(screen.getByText(/^adds 62 ml$/)).toBeTruthy()
+    expect(screen.queryByRole('textbox', { name: 'Sugar, ABV %' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Sugar: / })).toBeNull()
+  })
+
+  test('changes with the arrow keys, or to ml by typing the unit', async () => {
+    await user.keyboard('sugar 100{Enter}')
+    await user.click(field('Sugar, g'))
+    await user.keyboard('{ArrowUp}')
+    expect(field('Sugar, g').value).toBe('101')
+    await user.keyboard('30ml')
+    expect(field('Sugar, ml').value).toBe('30')
+    expect(document.activeElement).toBe(field('Sugar, ml'))
+  })
+
+  test('other things in g are marked, not guessed', async () => {
+    await user.keyboard('brandy 300g 40{Enter}')
+    expect(result().values).toEqual(['Unknown', 'Unknown', 'Unknown'])
+    expect(result().issues[0]).toBe('Check the amount of Brandy')
+    expect(screen.getByText('Only sugar can be in g for now.')).toBeTruthy()
+  })
+})
+
+test('the unit of sugar can be switched without typing letters', async () => {
+  await user.keyboard('vanilla sugar 20{Enter}gin 30 40{Enter}')
+  await user.click(button('Vanilla sugar is in ml. Change to g'))
+  expect(field('Vanilla sugar, g').value).toBe('20')
+  expect(screen.getByText('adds 12.4 ml')).toBeTruthy()
+  expect(document.activeElement).toBe(button('Vanilla sugar is in g. Change to ml'))
+  expect(screen.queryByRole('button', { name: /^Gin is in/ })).toBeNull()
 })

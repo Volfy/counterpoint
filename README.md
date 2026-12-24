@@ -30,6 +30,7 @@ Type a name, an amount in ml and an ABV, then press Enter. Only the name is need
 | `30 ml gin 40%` | Gin, 30 ml, 40% |
 | `Absinth 66 5ml` | Absinth 66, 5 ml, ABV unknown |
 | `melted ice 25` | Melted ice, 25 ml, 0% |
+| `sugar 100g` | Sugar, 100 g, adds 62 ml |
 | `campari 30 25 sugar 250` | Campari, 30 ml, 25%, sugar 250 g/L |
 | `lemon juice 20 acid 55` | Lemon juice, 20 ml, 0%, sugar 25 g/L (typical), acid 55 g/L |
 
@@ -37,6 +38,7 @@ Type a name, an amount in ml and an ABV, then press Enter. Only the name is need
 - An amount with `ml` can come before the name. The ABV then needs its `%`.
 - If the name ends in a number, add `ml` to the amount.
 - Names ending in water, ice, juice, syrup or soda start at 0% if the ABV is left out. It can be changed.
+- Sugar goes by weight, as in `sugar 100g` or `brown sugar 20`. You can also use kg. It adds 0.62 ml per g (from the USDA table below), and is taken to dissolve completely. Brown sugar counts as pure sugar. Other things cannot be in g yet.
 - Decimal points and decimal commas both work. You can put commas between the parts if each is followed by a space, as in `gin, 30, 43.1`.
 
 ### Sugar and acid
@@ -72,6 +74,8 @@ Syrup ratios are sugar to water by weight, calculated from the [USDA sucrose tab
 | ⌘ Shift Z or Ctrl Shift Z | Redoes what was undone |
 
 Undo and Redo are also buttons under the list. Changes made to one value in one go undo together. Once you make a new change, there is nothing to redo.
+
+For sugar, press **ml** or **g** in the amount box to switch between them. The number stays the same. You can also type the unit there, as in `100g` or `1.5kg`.
 
 **Clear** empties the list for a new drink. Undo brings it back.
 

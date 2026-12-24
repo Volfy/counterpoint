@@ -44,6 +44,11 @@ export function Guide() {
               out. You can change it.
             </li>
             <li>
+              Sugar goes by weight, as in <b>sugar 100g</b> or <b>brown sugar 20</b>. You can
+              also use kg. It adds 0.62 ml per g, and is taken to dissolve completely. Brown sugar counts as pure sugar. Other
+              things cannot be in g yet.
+            </li>
+            <li>
               Decimal points and decimal commas both work. You can put commas between the parts if
               each is followed by a space, as in <b>gin, 30, 43.1</b>.
             </li>
@@ -123,6 +128,11 @@ export function Guide() {
               In a number box, <Key>↑</Key> and <Key>↓</Key> change it by 1 ml or 0.5%. Hold{' '}
               <Key>Shift</Key> for 10 ml or 5%. Sugar changes by 5 g/L and acid by 1, or by 50 and
               10 with <Key>Shift</Key>.
+            </li>
+            <li>
+              For sugar, press <b>ml</b> or <b>g</b> in the amount box to switch between them. The
+              number stays the same. You can also type the unit there, as in <b>100g</b> or{' '}
+              <b>1.5kg</b>.
             </li>
             <li>
               <Key>Enter</Key> in the list takes you back to the box at the top.

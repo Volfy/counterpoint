@@ -1,13 +1,13 @@
-import { MAX_G_PER_L, type Liquid } from '@/calculations/mix'
-import { isAlcoholFree, type Entry } from './entry.ts'
+import { MAX_G_PER_L, type DrySugar, type Liquid } from '@/calculations/mix'
+import { inGrams, isAlcoholFree, isDrySugar, ONLY_SUGAR_IN_G, type Entry, type Unit } from './entry.ts'
 import { typicalFor } from './typical.ts'
 
 export type Row = Entry & { id: number }
 
-export type NumberField = 'volume' | 'abv' | 'sugar' | 'acid'
+export type NumberField = 'amount' | 'abv' | 'sugar' | 'acid'
 export type Field = 'name' | NumberField
 
-export const FIELD_MAX = { volume: Infinity, abv: 100, sugar: MAX_G_PER_L, acid: MAX_G_PER_L }
+export const FIELD_MAX = { amount: Infinity, abv: 100, sugar: MAX_G_PER_L, acid: MAX_G_PER_L }
 
 export type Drink = {
   rows: Row[]
@@ -24,6 +24,7 @@ export type DrinkAction =
   | { type: 'add'; entries: Entry[] }
   | { type: 'edit'; id: number; field: Field; value: string }
   | { type: 'useTypical'; id: number }
+  | { type: 'setUnit'; id: number; unit: Unit }
   | { type: 'finishEditing' }
   | { type: 'remove'; id: number }
   | { type: 'clear' }
@@ -61,6 +62,14 @@ export function drinkReducer(drink: Drink, action: DrinkAction): Drink {
       return {
         ...drink,
         rows: drink.rows.map((row) => (row.id === action.id ? withTypical(row) : row)),
+        past,
+        future: [],
+        editing: null,
+      }
+    case 'setUnit':
+      return {
+        ...drink,
+        rows: drink.rows.map((row) => (row.id === action.id ? { ...row, unit: action.unit } : row)),
         past,
         future: [],
         editing: null,
@@ -106,7 +115,12 @@ function editRow(row: Row, field: Field, value: string): Row {
   if (field === 'abv') return { ...row, abv: value, abvIsDefault: false }
   if (field === 'sugar') return { ...row, sugar: value, sugarIsTypical: false }
   if (field === 'acid') return { ...row, acid: value, acidIsTypical: false }
-  if (field === 'volume') return { ...row, volume: value }
+  if (field === 'amount') {
+    // Typing "100g", "1.5kg" or "30 ml" here changes the unit too.
+    const [, amount, unit] = inGrams(value).match(/^(.*\d.*?)\s*(ml|g)\s*$/i) ?? []
+    if (!unit) return { ...row, amount: value }
+    return { ...row, amount, unit: unit.toLowerCase() === 'g' ? 'g' : 'ml' }
+  }
 
   // Renaming "Water" to "Vodka" must not leave automatic values behind.
   const renamed = { ...row, name: value }
@@ -148,9 +162,9 @@ export function hasUnusualAbv(row: Row) {
   return typicalFor(row.name)?.abv === '0' && parseNumber(row.abv) !== 0
 }
 
-const UNITS = { volume: '', abv: '', sugar: ' g/L', acid: ' g/L' }
-const LABELS = { volume: 'Amount', abv: 'ABV', sugar: 'Sugar', acid: 'Acid' }
-const NUMBER_FIELDS: NumberField[] = ['volume', 'abv', 'sugar', 'acid']
+const UNITS = { amount: '', abv: '', sugar: ' g/L', acid: ' g/L' }
+const LABELS = { amount: 'Amount', abv: 'ABV', sugar: 'Sugar', acid: 'Acid' }
+const NUMBER_FIELDS: NumberField[] = ['amount', 'abv', 'sugar', 'acid']
 
 /** Reads a row's values. Anything missing or impossible is unknown, not left out. */
 export function readRow(row: Row) {
@@ -160,17 +174,30 @@ export function readRow(row: Row) {
     const value = parseNumber(row[field])
     const max = FIELD_MAX[field]
     if (value === null || (value >= 0 && value <= max)) return value
+    if (field === 'amount' && Number.isNaN(value)) {
+      errors.amount = 'Amount must be a number, such as 30, 100g or 1.5kg'
+      return null
+    }
     errors[field] = `${LABELS[field]} must be ${max === Infinity ? '0 or more' : `from 0 to ${max}${UNITS[field]}`}`
     return null
   }
 
+  if (isDrySugar(row)) {
+    const sugar: DrySugar = { sugarG: read('amount') }
+    return { ingredient: sugar, amount: sugar.sugarG, errors }
+  }
+
   const liquid: Liquid = {
-    volumeMl: read('volume'),
+    volumeMl: read('amount'),
     abvPercent: read('abv'),
     sugarGPerL: read('sugar'),
     acidGPerL: read('acid'),
   }
-  return { liquid, errors }
+  if (row.unit === 'g') {
+    liquid.volumeMl = null
+    errors.amount ??= ONLY_SUGAR_IN_G[0].toUpperCase() + ONLY_SUGAR_IN_G.slice(1)
+  }
+  return { ingredient: liquid, amount: liquid.volumeMl, errors }
 }
 
 /** Says what is needed before the whole result can be known, if anything. */
@@ -180,14 +207,14 @@ export function describeIssues(rows: Row[]) {
 }
 
 function describeIssue(row: Row) {
-  const { liquid, errors } = readRow(row)
+  const { ingredient, amount, errors } = readRow(row)
 
   const wrong = NUMBER_FIELDS.filter((field) => errors[field]).map(inSentence)
   if (wrong.length > 0) return `Check the ${joinWithAnd(wrong)} of ${nameOf(row)}`
 
   const missing = [
-    liquid.volumeMl === null && 'amount',
-    liquid.abvPercent === null && liquid.volumeMl !== 0 && 'ABV',
+    amount === null && 'amount',
+    'abvPercent' in ingredient && ingredient.abvPercent === null && amount !== 0 && 'ABV',
   ].filter(Boolean)
   return missing.length > 0 ? `No ${missing.join(' or ')} for ${nameOf(row)}` : null
 }
@@ -196,7 +223,7 @@ function describeIssue(row: Row) {
 function describeMissingSolutes(rows: Row[]) {
   const namesWithout = (field: 'sugar' | 'acid') =>
     rows
-      .filter((row) => row[field].trim() === '' && readRow(row).liquid.volumeMl !== 0)
+      .filter((row) => !isDrySugar(row) && row[field].trim() === '' && readRow(row).amount !== 0)
       .map(nameOf)
       .join(', ')
   const sugar = namesWithout('sugar')

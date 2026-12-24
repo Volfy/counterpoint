@@ -16,7 +16,7 @@ import { parseEntry } from './entry.ts'
 const gin = parseEntry('gin 30 40')!
 const run = (...actions: DrinkAction[]) => actions.reduce(drinkReducer, emptyDrink)
 const addGin: DrinkAction = { type: 'add', entries: [gin] }
-const edit = (value: string, field: Field = 'volume'): DrinkAction => ({
+const edit = (value: string, field: Field = 'amount'): DrinkAction => ({
   type: 'edit',
   id: 1,
   field,
@@ -26,21 +26,21 @@ const undo: DrinkAction = { type: 'undo' }
 
 describe('undo', () => {
   test('undoes typing in one value as a single step', () => {
-    expect(run(addGin, edit('4'), edit('45'), undo).rows[0].volume).toBe('30')
+    expect(run(addGin, edit('4'), edit('45'), undo).rows[0].amount).toBe('30')
   })
 
   test('undoes separate visits to the same value separately', () => {
     const drink = run(addGin, edit('45'), { type: 'finishEditing' }, edit('60'), undo)
-    expect(drink.rows[0].volume).toBe('45')
+    expect(drink.rows[0].amount).toBe('45')
   })
 
   test('undoes changes to different values separately', () => {
     const { rows } = run(addGin, edit('45'), edit('47', 'abv'), undo)
-    expect(rows[0]).toMatchObject({ volume: '45', abv: '40' })
+    expect(rows[0]).toMatchObject({ amount: '45', abv: '40' })
   })
 
   test('can undo again after typing continues in the same value', () => {
-    expect(run(addGin, edit('45'), undo, edit('50'), undo).rows[0].volume).toBe('30')
+    expect(run(addGin, edit('45'), undo, edit('50'), undo).rows[0].amount).toBe('30')
   })
 
   test('brings back a removed liquid in its place', () => {
@@ -67,18 +67,18 @@ describe('undo', () => {
 
 describe('redo', () => {
   const redo: DrinkAction = { type: 'redo' }
-  const volume = (...actions: DrinkAction[]) => run(addGin, ...actions).rows[0].volume
+  const amount = (...actions: DrinkAction[]) => run(addGin, ...actions).rows[0].amount
   const finish: DrinkAction = { type: 'finishEditing' }
 
   test('steps forward through everything undone, in order', () => {
     const undone = [edit('45'), finish, edit('60'), undo, undo]
-    expect(volume(...undone)).toBe('30')
-    expect(volume(...undone, redo)).toBe('45')
-    expect(volume(...undone, finish, redo, redo)).toBe('60')
+    expect(amount(...undone)).toBe('30')
+    expect(amount(...undone, redo)).toBe('45')
+    expect(amount(...undone, finish, redo, redo)).toBe('60')
   })
 
   test('can be undone again', () => {
-    expect(volume(edit('45'), undo, redo, undo)).toBe('30')
+    expect(amount(edit('45'), undo, redo, undo)).toBe('30')
   })
 
   test.each<[string, DrinkAction]>([
@@ -111,7 +111,7 @@ describe('an automatic 0%', () => {
 })
 
 describe('reading a row', () => {
-  const row = (volume: string, abv: string) => ({ ...gin, id: 1, volume, abv })
+  const row = (amount: string, abv: string) => ({ ...gin, id: 1, amount, abv })
 
   test.each([
     ['30', '40', 30, 40],
@@ -120,22 +120,23 @@ describe('reading a row', () => {
     ['0', '100', 0, 100],
     ['30', '', 30, null],
     ['', '40', null, 40],
-  ])('"%s" ml at "%s"%% is %s ml at %s%%', (volume, abv, volumeMl, abvPercent) => {
-    expect(readRow(row(volume, abv))).toEqual({
-      liquid: { volumeMl, abvPercent, sugarGPerL: 0, acidGPerL: 0 },
+  ])('"%s" ml at "%s"%% is %s ml at %s%%', (amount, abv, volumeMl, abvPercent) => {
+    expect(readRow(row(amount, abv))).toEqual({
+      ingredient: { volumeMl, abvPercent, sugarGPerL: 0, acidGPerL: 0 },
+      amount: volumeMl,
       errors: {},
     })
   })
 
-  test.each(['-5', 'lots', '9'.repeat(400)])('an amount of "%s" is unknown', (volume) => {
-    const { liquid, errors } = readRow(row(volume, '40'))
-    expect(liquid.volumeMl).toBeNull()
-    expect(Object.keys(errors)).toEqual(['volume'])
+  test.each(['-5', 'lots', '9'.repeat(400)])('an amount of "%s" is unknown', (amount) => {
+    const { ingredient, errors } = readRow(row(amount, '40'))
+    expect(ingredient).toMatchObject({ volumeMl: null })
+    expect(Object.keys(errors)).toEqual(['amount'])
   })
 
   test.each(['140', '-1', 'strong'])('an ABV of "%s" is unknown', (abv) => {
-    const { liquid, errors } = readRow(row('30', abv))
-    expect(liquid.abvPercent).toBeNull()
+    const { ingredient, errors } = readRow(row('30', abv))
+    expect(ingredient).toMatchObject({ abvPercent: null })
     expect(Object.keys(errors)).toEqual(['abv'])
   })
 
@@ -147,13 +148,13 @@ describe('reading a row', () => {
     ['0', '', undefined],
     ['30', '250', 'Check the ABV of Gin'],
     ['-1', '250', 'Check the amount and ABV of Gin'],
-  ])('"%s" ml at "%s"%% has the issue: %s', (volume, abv, issue) => {
-    expect(describeIssues([row(volume, abv)])).toEqual(issue ? [issue] : [])
+  ])('"%s" ml at "%s"%% has the issue: %s', (amount, abv, issue) => {
+    expect(describeIssues([row(amount, abv)])).toEqual(issue ? [issue] : [])
   })
 
   test.each(['-1', '1601', 'sweet', '250g', '4.8%'])('sugar or acid of "%s" is unknown', (value) => {
-    const { liquid, errors } = readRow({ ...row('30', '40'), sugar: value, acid: value })
-    expect(liquid).toMatchObject({ sugarGPerL: null, acidGPerL: null })
+    const { ingredient, errors } = readRow({ ...row('30', '40'), sugar: value, acid: value })
+    expect(ingredient).toMatchObject({ sugarGPerL: null, acidGPerL: null })
     expect(errors).toEqual({
       sugar: 'Sugar must be from 0 to 1600 g/L',
       acid: 'Acid must be from 0 to 1600 g/L',
@@ -266,4 +267,56 @@ test.each([
   ['campari 30', ''],
 ])('"%s" is marked as "%s"', (line, mark) => {
   expect(describeTypical({ ...parseEntry(line)!, id: 1 })).toBe(mark)
+})
+
+describe('dry sugar', () => {
+  const row = (line: string) => ({ ...parseEntry(line)!, id: 1 })
+
+  test('needs only an amount', () => {
+    expect(readRow(row('sugar 100g'))).toEqual({ ingredient: { sugarG: 100 }, amount: 100, errors: {} })
+    expect(describeIssues([row('sugar 100g')])).toEqual([])
+    expect(describeIssues([row('sugar')])).toEqual(['No amount for Sugar'])
+    expect(describeIssues([row('sugar -5g')])).toEqual(['Check the amount of Sugar'])
+  })
+
+  test('is unknown once renamed to something that cannot be in g', () => {
+    const add: DrinkAction = { type: 'add', entries: [parseEntry('sugar 100g')!] }
+    const honey = run(add, edit('Honey', 'name')).rows[0]
+    expect(readRow(honey)).toMatchObject({
+      ingredient: { volumeMl: null },
+      errors: { amount: 'Only sugar can be in g for now' },
+    })
+    expect(describeIssues([honey])[0]).toBe('Check the amount of Honey')
+  })
+
+  test('does not keep what it has no use for', () => {
+    const add: DrinkAction = { type: 'add', entries: [parseEntry('sugar 100g 40 acid 5')!] }
+    expect(run(add, edit('Gin', 'name')).rows[0]).toMatchObject({ abv: '', acid: '0' })
+  })
+
+  test('says what an amount should look like when it is not a number', () => {
+    expect(readRow({ ...row('sugar 100g'), amount: '1.5k' }).errors.amount).toBe(
+      'Amount must be a number, such as 30, 100g or 1.5kg',
+    )
+  })
+
+  test('can switch unit, as one step to undo', () => {
+    const add: DrinkAction = { type: 'add', entries: [parseEntry('vanilla sugar 20')!] }
+    const setUnit: DrinkAction = { type: 'setUnit', id: 1, unit: 'g' }
+    expect(run(add).rows[0].unit).toBe('ml')
+    expect(run(add, setUnit).rows[0]).toMatchObject({ amount: '20', unit: 'g' })
+    expect(run(add, setUnit, undo).rows[0].unit).toBe('ml')
+  })
+
+  test.each([
+    ['30ml', { amount: '30', unit: 'ml' }],
+    ['250 G', { amount: '250', unit: 'g' }],
+    ['250', { amount: '250', unit: 'g' }],
+    ['1.5kg', { amount: '1500', unit: 'g' }],
+    ['20 grams', { amount: '20', unit: 'g' }],
+    ['g', { amount: 'g', unit: 'g' }],
+  ])('typing "%s" as its amount gives %o', (typed, expected) => {
+    const add: DrinkAction = { type: 'add', entries: [parseEntry('sugar 100g')!] }
+    expect(run(add, edit(typed)).rows[0]).toMatchObject(expected)
+  })
 })

@@ -199,3 +199,52 @@ describe('sugar and acid', () => {
     expect(() => mixOf([{ volumeMl: 30, acidGPerL: value }])).toThrow(RangeError)
   })
 })
+
+describe('dry sugar', () => {
+  const water = { volumeMl: 100, abvPercent: 0, sugarGPerL: 0, acidGPerL: 0 }
+
+  test('100 g in 100 ml water gives 162 ml at 617 g/L', () => {
+    const mix = calculateMix([water, { sugarG: 100 }])
+    expect(mix.volumeMl).toBeCloseTo(162)
+    expect(mix.sugarG).toBe(100)
+    expect(mix.sugarGPerL).toBeCloseTo(617, 0)
+    expect(mix).toMatchObject({ alcoholMl: 0, abvPercent: 0, acidG: 0, acidGPerL: 0 })
+  })
+
+  // Grams of sugar in 100 g, and the density in g/ml: USDA specific gravity times water at 20 °C.
+  test.each([
+    [10, 1.04003 * 0.9982],
+    [50, 1.23202 * 0.9982],
+    [65, 1.31905 * 0.9982],
+  ])('is within 1%% of the USDA table at %s%% sugar', (sugarG, density) => {
+    const mix = calculateMix([{ ...water, volumeMl: (100 - sugarG) / 0.9982 }, { sugarG }])
+    expect(Math.abs(mix.volumeMl! / (100 / density) - 1)).toBeLessThan(0.01)
+  })
+
+  test('the inaugural amaro is about 567 ml, 26% and 176 g/L', () => {
+    const mix = calculateMix([
+      { ...water, volumeMl: 155, abvPercent: 95 },
+      { ...water, volumeMl: 350 },
+      { sugarG: 100 },
+    ])
+    expect(mix.volumeMl).toBeCloseTo(567)
+    expect(mix.abvPercent).toBeCloseTo(26, 1)
+    expect(mix.sugarGPerL).toBeCloseTo(176, 0)
+  })
+
+  test('an unknown amount leaves the alcohol and acid known', () => {
+    expect(calculateMix([{ ...water, abvPercent: 40, acidGPerL: 5 }, { sugarG: null }])).toEqual({
+      volumeMl: null,
+      alcoholMl: 40,
+      sugarG: null,
+      acidG: 0.5,
+      abvPercent: null,
+      sugarGPerL: null,
+      acidGPerL: null,
+    })
+  })
+
+  test.each([-1, NaN, Infinity])('%s g is rejected', (sugarG) => {
+    expect(() => calculateMix([{ sugarG }])).toThrow(RangeError)
+  })
+})
