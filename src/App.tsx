@@ -15,13 +15,13 @@ function App() {
   return (
     <div className="mx-auto max-w-4xl px-4 sm:px-8">
       <header className="flex h-14 items-center justify-between border-b">
-        <span className="font-medium">Counterpoint</span>
+        <span className="font-heading font-medium">Counterpoint</span>
         <ThemeToggle />
       </header>
 
       <main className="py-10">
-        <h1 className="text-3xl font-semibold tracking-tight">Negroni</h1>
-        <p className="mt-1 text-muted-foreground">Example drink, stirred over ice</p>
+        <h1 className="font-heading text-3xl font-semibold tracking-tight">Negroni</h1>
+        <p className="mt-1 font-heading text-muted-foreground">Example drink, stirred over ice</p>
 
         <div className="mt-8 grid items-start gap-10 md:grid-cols-[1fr_15rem]">
           <table className="w-full">

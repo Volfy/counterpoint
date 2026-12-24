@@ -2,14 +2,16 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/red-hat-text";
-@import "@fontsource-variable/red-hat-mono";
+@import "@fontsource-variable/atkinson-hyperlegible-next";
+@import "@fontsource-variable/atkinson-hyperlegible-mono";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-    --font-heading: var(--font-sans);
-    --font-sans: 'Red Hat Text Variable', sans-serif;
-    --font-mono: 'Red Hat Mono Variable', monospace;
+    /* Names and descriptions only; everything read closely uses sans or mono. */
+    --font-heading: 'Red Hat Text Variable', sans-serif;
+    --font-sans: 'Atkinson Hyperlegible Next Variable', sans-serif;
+    --font-mono: 'Atkinson Hyperlegible Mono Variable', monospace;
     --color-ring: var(--ring);
     --color-input: var(--input);
     --color-border: var(--border);
