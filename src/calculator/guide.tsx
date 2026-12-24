@@ -53,9 +53,12 @@ export function Guide() {
         <GuideSection title="Sugar and acid">
           <ul className="list-disc space-y-2 pl-5">
             <li>
-              After the amount, type <b>sugar</b> or <b>acid</b> and a number in g/L. The number
-              can also come first, as in <b>250 sugar</b>. If a label says g per 100 ml, multiply
-              by 10.
+              After the amount, type <b>sugar</b> or <b>acid</b> and a number in g/L. If a label
+              says g per 100 ml, multiply by 10.
+            </li>
+            <li>
+              The number can come first if the ABV is there too, as in{' '}
+              <b>campari 30 25 250 sugar</b>. Otherwise add g/L, as in <b>campari 30 250 g/L sugar</b>.
             </li>
             <li>
               Without an amount, add the unit, as in <b>campari sugar 250 g/L</b>. Otherwise it is

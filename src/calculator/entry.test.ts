@@ -52,9 +52,18 @@ test.each([
   ['campari, 30, 25, sugar 250 g/L, acid 1,5 g/l', 'Campari, 30 ml, 25%, sugar 250 g/L, acid 1.5 g/L'],
   ['campari 30 sugar 240 sugar 250', 'Campari, 30 ml, ABV unknown, sugar 250 g/L'],
   ['gin 30 40 sugar 0', 'Gin, 30 ml, 40%, sugar 0 g/L'],
-  ['campari 30 sugar', 'Campari, 30 ml, ABV unknown'],
+  // The number is still to come
+  ['campari 30 sugar', 'Campari, 30 ml, ABV unknown, sugar ?'],
+  ['campari 30 25 sugar', 'Campari, 30 ml, 25%, sugar ?'],
+  ['campari 30 25% sugar', 'Campari, 30 ml, 25%, sugar ?'],
+  ['30 ml campari 25% sugar', 'Campari, 30 ml, 25%, sugar ?'],
+  ['campari 30 25 sugar 250 acid', 'Campari, 30 ml, 25%, sugar 250 g/L, acid ?'],
+  ['campari 30 25 250 sugar acid', 'Campari, 30 ml, 25%, sugar 250 g/L, acid ?'],
+  ['campari 30 5 acid', 'Campari, 30 ml, 5%, acid ?'],
   // The number first
-  ['campari 30 5 acid', 'Campari, 30 ml, ABV unknown, acid 5 g/L'],
+  ['campari 30 5 g/L acid', 'Campari, 30 ml, ABV unknown, acid 5 g/L'],
+  ['campari 30 250 sugar acid 1', 'Campari, 30 ml, ABV unknown, sugar 250 g/L, acid 1 g/L'],
+  ['campari 30 sugar 250 1 acid', 'Campari, 30 ml, ABV unknown, sugar 250 g/L, acid 1 g/L'],
   ['campari 30 25 1 acid', 'Campari, 30 ml, 25%, acid 1 g/L'],
   ['campari 30 25 250 sugar 1 acid', 'Campari, 30 ml, 25%, sugar 250 g/L, acid 1 g/L'],
   ['campari 30 25 250 sugar acid 1', 'Campari, 30 ml, 25%, sugar 250 g/L, acid 1 g/L'],
@@ -77,6 +86,20 @@ test.each([
   ['syrup 10', 'Syrup, 10 ml, 0%'],
 ])('"%s" reads as "%s"', (line, reads) => {
   expect(describeEntry(parseEntry(line)!)).toBe(reads)
+})
+
+test('typing the guide\'s example never shows a wrong ABV, sugar or acid', () => {
+  const line = 'campari 30 25 sugar 250 acid 1'
+  const afterAbv = 'campari 30 25'.length
+  for (let end = afterAbv; end <= line.length; end++) {
+    const typed = line.slice(0, end)
+    // Only whole words: "suga" cannot be told from a name.
+    if (/ (s|su|sug|suga|a|ac|aci)$/.test(typed)) continue
+    const entry = parseEntry(typed)!
+    expect(entry, typed).toMatchObject({ name: 'Campari', volume: '30', abv: '25' })
+    expect('250'.startsWith(entry.sugar), typed).toBe(true)
+    expect('1'.startsWith(entry.acid), typed).toBe(true)
+  }
 })
 
 test.each(['', '   '])('nothing to add for "%s"', (line) => {
