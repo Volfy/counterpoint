@@ -2,10 +2,10 @@ import { expect, test } from 'vitest'
 import readme from '../../README.md?raw'
 import { describeEntry } from './drink.ts'
 import { parseEntry } from './entry.ts'
-import { entryExamples } from './entry-examples.ts'
+import { basicExamples, moreExamples } from './entry-examples.ts'
 import { typicalValues } from './typical.ts'
 
-test.each(entryExamples)('the guide is right that "$type" reads as "$reads"', ({ type, reads }) => {
+test.each([...basicExamples, ...moreExamples])('the guide is right that "$type" reads as "$reads"', ({ type, reads }) => {
   expect(describeEntry(parseEntry(type)!)).toBe(reads)
   expect(readme).toContain(`| \`${type}\` | ${reads} |`)
 })
@@ -129,6 +129,7 @@ test.each([
   ['citric acid 5', 'Citric acid, 5 ml, ABV unknown'],
   ['sugar 5', 'Sugar, 5 g, adds 3.1 ml'],
   ['sugar 5ml', 'Sugar, 5 ml, ABV unknown'],
+  ['brandy 1,500g 40 sugar 0', 'Brandy, 1.500 g (1.6 ml), 40%, sugar 0 g/L'],
   // Typical values need the whole name
   ['Lime  Juice 20', 'Lime Juice, 20 ml, 0%, sugar 17 g/L (typical), acid 46 g/L (typical)'],
   ['2:1 syrup 10', '2:1 syrup, 10 ml, 0%, sugar 885 g/L (typical)'],
