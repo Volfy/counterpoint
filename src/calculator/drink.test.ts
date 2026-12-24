@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'vitest'
 import {
-  describeIssue,
+  canUseTypical,
+  describeTypical,
+  describeIssues,
+  describeSolutes,
   drinkReducer,
   emptyDrink,
   nudge,
@@ -119,34 +122,45 @@ describe('reading a row', () => {
     ['', '40', null, 40],
   ])('"%s" ml at "%s"%% is %s ml at %s%%', (volume, abv, volumeMl, abvPercent) => {
     expect(readRow(row(volume, abv))).toEqual({
-      liquid: { volumeMl, abvPercent },
-      volumeError: null,
-      abvError: null,
+      liquid: { volumeMl, abvPercent, sugarGPerL: 0, acidGPerL: 0 },
+      errors: {},
     })
   })
 
   test.each(['-5', 'lots', '9'.repeat(400)])('an amount of "%s" is unknown', (volume) => {
-    const { liquid, volumeError } = readRow(row(volume, '40'))
+    const { liquid, errors } = readRow(row(volume, '40'))
     expect(liquid.volumeMl).toBeNull()
-    expect(volumeError).not.toBeNull()
+    expect(Object.keys(errors)).toEqual(['volume'])
   })
 
   test.each(['140', '-1', 'strong'])('an ABV of "%s" is unknown', (abv) => {
-    const { liquid, abvError } = readRow(row('30', abv))
+    const { liquid, errors } = readRow(row('30', abv))
     expect(liquid.abvPercent).toBeNull()
-    expect(abvError).not.toBeNull()
+    expect(Object.keys(errors)).toEqual(['abv'])
   })
 
   test.each([
-    ['30', '40', null],
+    ['30', '40', undefined],
     ['30', '', 'No ABV for Gin'],
     ['', '40', 'No amount for Gin'],
     ['', '', 'No amount or ABV for Gin'],
-    ['0', '', null],
+    ['0', '', undefined],
     ['30', '250', 'Check the ABV of Gin'],
     ['-1', '250', 'Check the amount and ABV of Gin'],
   ])('"%s" ml at "%s"%% has the issue: %s', (volume, abv, issue) => {
-    expect(describeIssue(row(volume, abv))).toBe(issue)
+    expect(describeIssues([row(volume, abv)])).toEqual(issue ? [issue] : [])
+  })
+
+  test.each(['-1', '1601', 'sweet', '250g', '4.8%'])('sugar or acid of "%s" is unknown', (value) => {
+    const { liquid, errors } = readRow({ ...row('30', '40'), sugar: value, acid: value })
+    expect(liquid).toMatchObject({ sugarGPerL: null, acidGPerL: null })
+    expect(errors).toEqual({
+      sugar: 'Sugar must be from 0 to 1600 g/L',
+      acid: 'Acid must be from 0 to 1600 g/L',
+    })
+    expect(describeIssues([{ ...row('30', ''), sugar: value, acid: value }])).toEqual([
+      'Check the sugar and acid of Gin',
+    ])
   })
 })
 
@@ -161,4 +175,95 @@ test.each([
   ['lots', 1, undefined, 'lots'],
 ])('nudging "%s" by %s (max %s) gives "%s"', (text, change, max, result) => {
   expect(nudge(text, change, max)).toBe(result)
+})
+
+describe('missing sugar and acid', () => {
+  const rows = (...lines: string[]) => lines.map((line, id) => ({ ...parseEntry(line)!, id }))
+
+  test('share one line when the same liquids lack both', () => {
+    expect(describeIssues(rows('gin 30 40', 'campari 30 25', 'rum 30 40'))).toEqual([
+      'Sugar and acid missing for Campari, Rum',
+    ])
+  })
+
+  test('are listed apart when they differ, after what stops the strength', () => {
+    expect(describeIssues(rows('campari 30 25 sugar 250', 'rum 30'))).toEqual([
+      'No ABV for Rum',
+      'Sugar missing for Rum',
+      'Acid missing for Campari, Rum',
+    ])
+  })
+
+  test('do not matter for a 0 ml amount', () => {
+    expect(describeIssues(rows('campari 0 25'))).toEqual([])
+  })
+})
+
+describe('typical sugar and acid', () => {
+  const add = (line: string): DrinkAction => ({ type: 'add', entries: [parseEntry(line)!] })
+  const useTypical: DrinkAction = { type: 'useTypical', id: 1 }
+  const after = (...actions: DrinkAction[]) => run(add('lemon juice 20'), ...actions).rows[0]
+
+  test('follow the name', () => {
+    expect(after()).toMatchObject({ sugar: '25', acid: '48' })
+    expect(after(edit('Lemon cordial', 'name'))).toMatchObject({ sugar: '', acid: '' })
+    expect(after(edit('Lemon cordial', 'name'), edit('1:1 syrup', 'name'))).toMatchObject({
+      sugar: '615',
+      acid: '0',
+      sugarIsTypical: true,
+    })
+  })
+
+  test('leave a typed value alone when the name changes', () => {
+    expect(after(edit('55', 'acid'), edit('Lime juice', 'name'))).toMatchObject({
+      sugar: '17',
+      acid: '55',
+    })
+  })
+
+  test('can be brought back, as one step to undo', () => {
+    const changed = [edit('30', 'sugar'), edit('55', 'acid')]
+    expect(canUseTypical(after())).toBe(false)
+    expect(canUseTypical(after(...changed))).toBe(true)
+    expect(after(...changed, useTypical)).toEqual(after())
+    expect(after(...changed, useTypical, undo)).toMatchObject({ sugar: '30', acid: '55' })
+  })
+
+  test('include 0% for a liquid without alcohol, as one step to undo', () => {
+    const syrup = [edit('25', 'abv'), edit('Simple syrup', 'name')]
+    expect(after(...syrup)).toMatchObject({ abv: '25', sugar: '615' })
+    expect(canUseTypical(after(...syrup))).toBe(true)
+    expect(after(...syrup, useTypical)).toMatchObject({ abv: '0', sugar: '615', acid: '0' })
+    expect(after(...syrup, useTypical, undo).abv).toBe('25')
+  })
+
+  test('leave the ABV of a spirit alone', () => {
+    const gin = run(add('gin 30 47 sugar 2'), useTypical).rows[0]
+    expect(gin).toMatchObject({ abv: '47', sugar: '0' })
+    expect(canUseTypical(gin)).toBe(false)
+  })
+
+  test('are not offered when none are known', () => {
+    expect(canUseTypical(run(add('campari 30 25 sugar 250')).rows[0])).toBe(false)
+  })
+})
+
+test.each([
+  ['gin 30', 'No sugar or acid'],
+  ['campari 30', 'Add sugar, acid'],
+  ['campari 30 sugar 250', 'Sugar 250 · Acid ?'],
+  ['lemon juice 30', 'Sugar 25 · Acid 48'],
+])('the list sums up "%s" as "%s"', (line, summary) => {
+  expect(describeSolutes({ ...parseEntry(line)!, id: 1 })).toBe(summary)
+})
+
+test.each([
+  ['lemon juice 30', 'typical'],
+  ['lemon juice 30 acid 55', 'sugar typical'],
+  ['lemon juice 30 sugar 20', 'acid typical'],
+  ['lemon juice 30 sugar 20 acid 55', ''],
+  ['gin 30', ''],
+  ['campari 30', ''],
+])('"%s" is marked as "%s"', (line, mark) => {
+  expect(describeTypical({ ...parseEntry(line)!, id: 1 })).toBe(mark)
 })

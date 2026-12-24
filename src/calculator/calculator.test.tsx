@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import App from '../App.tsx'
 
 let user: ReturnType<typeof userEvent.setup>
@@ -21,9 +21,12 @@ function result() {
   const [strip, panel] = screen.getAllByRole('region', { name: 'Result' })
   const values = (region: HTMLElement) =>
     within(region).getAllByRole('definition').map((value) => value.textContent)
-  expect(values(strip)).toEqual(values(panel))
+  const [strength, volume, alcohol, ...solutes] = values(panel)
+  const perLitre = solutes.filter((value) => !value?.endsWith('in total'))
+  expect(values(strip)).toEqual([strength, volume, ...perLitre])
   return {
-    values: values(panel),
+    values: [strength, volume, alcohol],
+    perLitre,
     issues: within(panel).queryAllByRole('listitem').map((item) => item.textContent),
     stripIssue: strip.querySelector('p')?.textContent,
   }
@@ -44,13 +47,13 @@ test('shows how a line will be read before it is added', async () => {
 
 test('names the liquid that makes the strength unknown', async () => {
   await user.keyboard('gin 30 40{Enter}absinth 66 5ml{Enter}')
-  expect(result()).toEqual({
+  expect(result()).toMatchObject({
     values: ['Unknown', '35.0 ml', 'Unknown'],
-    issues: ['No ABV for Absinth 66'],
-    stripIssue: 'No ABV for Absinth 66',
+    issues: ['No ABV for Absinth 66', 'Sugar and acid missing for Absinth 66'],
+    stripIssue: 'No ABV for Absinth 66, and 1 more',
   })
   await user.type(field('Absinth 66, ABV %'), '55')
-  expect(result().issues).toEqual([])
+  expect(result().issues).toEqual(['Sugar and acid missing for Absinth 66'])
 })
 
 test('a missing amount makes the result unknown, not stronger', async () => {
@@ -62,10 +65,13 @@ test('a missing amount makes the result unknown, not stronger', async () => {
 })
 
 test('an impossible value is kept, marked, and makes the result unknown', async () => {
-  await user.keyboard('gin 30 40{Enter}campari 30 250{Enter}rum{Enter}')
-  expect(result()).toEqual({
+  await user.keyboard('gin 30 40{Enter}campari 30 250 sugar 1 acid 1{Enter}')
+  await user.keyboard('rum sugar{Enter}')
+  await user.clear(screen.getAllByRole('textbox', { name: 'Name' })[2])
+  await user.type(screen.getAllByRole('textbox', { name: 'Name' })[2], 'Vodka')
+  expect(result()).toMatchObject({
     values: ['Unknown', 'Unknown', 'Unknown'],
-    issues: ['Check the ABV of Campari', 'No amount or ABV for Rum'],
+    issues: ['Check the ABV of Campari', 'No amount or ABV for Vodka'],
     stripIssue: 'Check the ABV of Campari, and 1 more',
   })
   expect(field('Campari, ABV %').value).toBe('250')
@@ -161,4 +167,184 @@ test('starts empty, with a Negroni one click away', async () => {
   expect(result().values[0]).toBe('21.7%')
   await user.click(undoButton())
   expect(screen.getByRole('button', { name: 'Fill in a Negroni' })).toBeTruthy()
+})
+
+const button = (name: string | RegExp) => screen.getByRole('button', { name })
+
+test('a sour gets its sugar and acid without typing them', async () => {
+  await user.keyboard('gin 60 40{Enter}lemon juice 22.5{Enter}')
+  await user.keyboard('1:1 syrup 22.5{Enter}melted ice 50{Enter}')
+  expect(result()).toMatchObject({ perLitre: ['93 g/L', '7.0 g/L'], issues: [] })
+  await user.click(button('Clear'))
+  await user.click(button('a gin sour'))
+  expect(result().perLitre).toEqual(['93 g/L', '7.0 g/L'])
+})
+
+test('missing sugar and acid can be filled in with the keyboard, without losing the strength', async () => {
+  await user.keyboard('campari 30 25{Enter}')
+  expect(result()).toMatchObject({
+    values: ['25.0%', '30.0 ml', '7.5 ml'],
+    perLitre: ['Unknown', 'Unknown'],
+    issues: ['Sugar and acid missing for Campari'],
+  })
+  await user.click(button(/^Campari: Add sugar, acid/))
+  await user.keyboard('250{Tab}1{Enter}')
+  expect(result()).toMatchObject({ perLitre: ['250 g/L', '1.0 g/L'], issues: [] })
+  expect(document.activeElement).toBe(entryBox())
+  expect(screen.queryByRole('textbox', { name: 'Campari, sugar g/L' })).toBeNull()
+})
+
+test('typical values can be brought back, and focus stays in the row', async () => {
+  await user.keyboard('lemon juice 20{Enter}')
+  await user.click(button(/^Lemon juice: Sugar 25/))
+  expect(screen.queryByRole('button', { name: 'Use typical' })).toBeNull()
+  await user.keyboard('30')
+  await user.click(button('Use typical'))
+  expect(field('Lemon juice, sugar g/L').value).toBe('25')
+  expect(document.activeElement).toBe(field('Lemon juice, sugar g/L'))
+  await user.keyboard('{Control>}z{/Control}')
+  expect(field('Lemon juice, sugar g/L').value).toBe('30')
+})
+
+test('typing after bringing back typical values replaces the number', async () => {
+  await user.keyboard('lemon juice 20{Enter}')
+  await user.click(button(/^Lemon juice: Sugar 25/))
+  await user.keyboard('30')
+  await user.click(button('Use typical'))
+  await user.keyboard('40')
+  expect(field('Lemon juice, sugar g/L').value).toBe('40')
+})
+
+test('only one liquid is open at a time, and arrow keys change its values', async () => {
+  await user.keyboard('lemon juice 20{Enter}lime juice 20{Enter}')
+  await user.click(button(/^Lemon juice: /))
+  await user.click(button(/^Lime juice: /))
+  expect(screen.queryByRole('textbox', { name: 'Lemon juice, sugar g/L' })).toBeNull()
+  await user.keyboard('{ArrowUp}{Tab}{ArrowDown}')
+  expect(button(/^Lime juice: Sugar 22 · Acid 45/)).toBeTruthy()
+})
+
+describe('leaving sugar and acid', () => {
+  const sugarBox = () => screen.queryByRole('textbox', { name: 'Lemon juice, sugar g/L' })
+
+  beforeEach(async () => {
+    await user.keyboard('lemon juice 20{Enter}gin 30 40{Enter}')
+    await user.click(button(/^Lemon juice: /))
+    await user.keyboard('30')
+  })
+
+  test('by clicking another box closes them, keeps the value and goes there', async () => {
+    await user.click(field('Gin, ml'))
+    expect(sugarBox()).toBeNull()
+    expect(button(/^Lemon juice: Sugar 30/)).toBeTruthy()
+    expect(document.activeElement).toBe(field('Gin, ml'))
+  })
+
+  test('by clicking an empty part of the page closes them', async () => {
+    await user.click(screen.getByRole('heading', { name: 'Drink calculator' }))
+    expect(sugarBox()).toBeNull()
+  })
+
+  test('with Tab closes them only after the last one', async () => {
+    await user.tab()
+    expect(document.activeElement).toBe(field('Lemon juice, acid g/L'))
+    await user.tab()
+    expect(document.activeElement).toBe(button('Use typical'))
+    await user.tab()
+    expect(sugarBox()).toBeNull()
+    expect(document.activeElement).toBe(screen.getAllByRole('textbox', { name: 'Name' })[1])
+  })
+
+  test('does not happen while moving between them or using typical values', async () => {
+    await user.click(field('Lemon juice, acid g/L'))
+    await user.click(button('Use typical'))
+    expect(sugarBox()).toBeTruthy()
+  })
+
+  test('by clicking the small line again closes them', async () => {
+    await user.click(button(/^Lemon juice: /))
+    expect(sugarBox()).toBeNull()
+  })
+})
+
+describe('a liquid that normally has no alcohol', () => {
+  const hint = () => screen.queryByText(/usually 0% ABV/i)
+
+  test('is pointed out once renamed, and can be set to typical', async () => {
+    await user.keyboard('campari 30 25{Enter}')
+    await user.clear(field('Name'))
+    await user.type(field('Name'), 'Simple syrup')
+    expect(hint()).toBeNull()
+    await user.keyboard('{Enter}')
+    expect(hint()?.textContent).toContain('Usually 0% ABV')
+    expect(field('Simple syrup, ABV %').value).toBe('25')
+
+    await user.click(button('Use typical'))
+    expect(result()).toMatchObject({ values: ['0.0%', '30.0 ml', '0.0 ml'], perLitre: ['615 g/L', '0.0 g/L'] })
+    expect(hint()).toBeNull()
+    expect(document.activeElement).toBe(button(/^Simple syrup: /))
+    await user.click(undoButton())
+    expect(field('Simple syrup, ABV %').value).toBe('25')
+    expect(hint()).toBeTruthy()
+  })
+
+  test('is pointed out when typed with an ABV, with one button even when open', async () => {
+    await user.keyboard('simple syrup 20 25{Enter}')
+    await user.click(button(/^Simple syrup: /))
+    await user.keyboard('600')
+    expect(screen.getAllByRole('button', { name: 'Use typical' })).toHaveLength(1)
+  })
+
+  test('is not pointed out until a click is over, as it moves what is being clicked', async () => {
+    await user.keyboard('campari 30 25{Enter}gin 30 40{Enter}')
+    const [name] = screen.getAllByRole('textbox', { name: 'Name' })
+    await user.clear(name)
+    await user.type(name, 'Simple syrup')
+    await user.pointer({ keys: '[MouseLeft>]', target: button('Remove Gin') })
+    expect(document.activeElement).not.toBe(name)
+    expect(hint()).toBeNull()
+    await user.pointer({ keys: '[/MouseLeft]' })
+    expect(await screen.findByText(/usually 0% ABV/i)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Remove Gin' })).toBeNull()
+  })
+
+  test('can be dismissed, until it is renamed', async () => {
+    await user.keyboard('simple syrup 20 25{Enter}')
+    await user.click(button('Dismiss'))
+    expect(hint()).toBeNull()
+    expect(document.activeElement).toBe(button(/^Simple syrup: /))
+    await user.clear(field('Simple syrup, ABV %'))
+    await user.type(field('Simple syrup, ABV %'), '20{Enter}')
+    expect(hint()).toBeNull()
+
+    // Typical values are still there to use.
+    await user.click(button(/^Simple syrup: /))
+    await user.click(button('Use typical'))
+    expect(field('Simple syrup, ABV %').value).toBe('0')
+    await user.click(undoButton())
+
+    await user.clear(field('Name'))
+    await user.type(field('Name'), 'Lime juice{Enter}')
+    expect(hint()?.textContent).toContain('Usually 0% ABV')
+  })
+
+  test('is not pointed out at 0%, nor are spirits and other names', async () => {
+    await user.keyboard('water 20 0{Enter}gin 30 47{Enter}hard soda 100 5{Enter}')
+    expect(hint()).toBeNull()
+  })
+})
+
+test.each(['Clear', 'Remove Lemon juice'])('a row brought back after %s is closed', async (name) => {
+  await user.keyboard('lemon juice 20{Enter}')
+  await user.click(button(/^Lemon juice: /))
+  await user.click(button(name))
+  await user.click(undoButton())
+  expect(button(/^Lemon juice: /).getAttribute('aria-expanded')).toBe('false')
+  expect(document.activeElement).toBe(undoButton())
+})
+
+test('a unit other than g/L is kept and marked as wrong', async () => {
+  await user.keyboard('campari 30 25 sugar 250 g acid 1{Enter}')
+  expect(screen.getByText('Sugar must be from 0 to 1600 g/L.')).toBeTruthy()
+  expect(result()).toMatchObject({ perLitre: ['Unknown', '1.0 g/L'], issues: ['Check the sugar of Campari'] })
 })

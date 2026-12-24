@@ -1,4 +1,5 @@
 import { entryExamples } from './entry-examples.ts'
+import { typicalValues } from './typical.ts'
 
 export function Guide() {
   return (
@@ -49,12 +50,79 @@ export function Guide() {
           </ul>
         </GuideSection>
 
+        <GuideSection title="Sugar and acid">
+          <ul className="list-disc space-y-2 pl-5">
+            <li>
+              After the amount, type <b>sugar</b> or <b>acid</b> and a number in g/L. If a label
+              says g per 100 ml, multiply by 10.
+            </li>
+            <li>
+              The number can come first if the ABV is there too, as in{' '}
+              <b>campari 30 25 250 sugar</b>. Otherwise add g/L, as in <b>campari 30 250 g/L sugar</b>.
+            </li>
+            <li>
+              Without an amount, add the unit, as in <b>campari sugar 250 g/L</b>. Otherwise it is
+              read as 250 ml of “Campari sugar”.
+            </li>
+            <li>
+              Or click the small line under a name to open the boxes. They close when you press{' '}
+              <Key>Enter</Key> or click elsewhere.
+            </li>
+            <li>
+              The liquids below fill in typical values by themselves. The whole name has to match,
+              so tonic water and sloe gin stay blank. They are marked as typical, on a phone once you
+              open the boxes.
+            </li>
+            <li>
+              Type over a typical value if you know better. <b>Use typical</b>, beside the boxes,
+              brings them back.
+            </li>
+            <li>
+              If one of these normally has no alcohol but is not at 0%, the list points it out, for
+              example after you rename Campari to simple syrup. Your ABV stays unless you press{' '}
+              <b>Use typical</b>. <b>Dismiss</b> hides the message until you rename the liquid.
+            </li>
+          </ul>
+          <table className="w-full text-left">
+            <thead className="text-sm text-muted-foreground">
+              <tr className="border-b">
+                <th className="py-2 pr-4 font-normal">Typical values</th>
+                <th className="py-2 pr-4 text-right font-normal">ABV %</th>
+                <th className="py-2 pr-4 text-right font-normal">Sugar g/L</th>
+                <th className="py-2 text-right font-normal">Acid g/L</th>
+              </tr>
+            </thead>
+            <tbody>
+              {typicalValues.map(({ names, abv, sugar, acid }) => (
+                <tr key={names[0]} className="border-b align-top">
+                  <td className="py-2 pr-4">{names.join(', ')}</td>
+                  <td className="py-2 pr-4 text-right font-mono tabular-nums">{abv ?? 'varies'}</td>
+                  <td className="py-2 pr-4 text-right font-mono tabular-nums">{sugar}</td>
+                  <td className="py-2 text-right font-mono tabular-nums">{acid}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p>
+            Syrup ratios are sugar to water by weight, calculated from the{' '}
+            <Source href="https://www.ams.usda.gov/sites/default/files/media/SucroseConversionTableXV.pdf">
+              USDA sucrose table
+            </Source>
+            . Juice acid is citric acid in fresh juice, from{' '}
+            <Source href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2637791">
+              Penniston et al. 2008
+            </Source>
+            , and juice sugar is from USDA food data. Fresh juice varies from fruit to fruit.
+          </p>
+        </GuideSection>
+
         <GuideSection title="Changing it">
           <ul className="list-disc space-y-2 pl-5">
             <li>Edit any name, amount or ABV in the list. The result updates as you type.</li>
             <li>
-              In an amount or ABV, <Key>↑</Key> and <Key>↓</Key> change it by 1 ml or 0.5%. Hold{' '}
-              <Key>Shift</Key> for 10 ml or 5%.
+              In a number box, <Key>↑</Key> and <Key>↓</Key> change it by 1 ml or 0.5%. Hold{' '}
+              <Key>Shift</Key> for 10 ml or 5%. Sugar changes by 5 g/L and acid by 1, or by 50 and
+              10 with <Key>Shift</Key>.
             </li>
             <li>
               <Key>Enter</Key> in the list takes you back to the box at the top.
@@ -80,6 +148,10 @@ export function Guide() {
               result says which liquid to look at.
             </li>
             <li>Type 0 for the ABV if there is no alcohol.</li>
+            <li>
+              A blank sugar or acid only makes that total unknown. The strength and volume still
+              work.
+            </li>
             <li>A value that is not possible, such as 250%, also counts as unknown.</li>
           </ul>
         </GuideSection>
@@ -96,6 +168,14 @@ function GuideSection({ title, children }: { title: string; children: React.Reac
       <h2 className="font-heading text-lg font-semibold">{title}</h2>
       {children}
     </section>
+  )
+}
+
+function Source({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <a href={href} target="_blank" rel="noreferrer" className="underline underline-offset-4">
+      {children}
+    </a>
   )
 }
 

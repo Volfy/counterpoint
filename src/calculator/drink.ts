@@ -1,9 +1,13 @@
-import type { Liquid } from '@/calculations/mix'
+import { MAX_G_PER_L, type Liquid } from '@/calculations/mix'
 import { isAlcoholFree, type Entry } from './entry.ts'
+import { typicalFor } from './typical.ts'
 
 export type Row = Entry & { id: number }
 
-export type Field = 'name' | 'volume' | 'abv'
+export type NumberField = 'volume' | 'abv' | 'sugar' | 'acid'
+export type Field = 'name' | NumberField
+
+export const FIELD_MAX = { volume: Infinity, abv: 100, sugar: MAX_G_PER_L, acid: MAX_G_PER_L }
 
 export type Drink = {
   rows: Row[]
@@ -19,6 +23,7 @@ export type Drink = {
 export type DrinkAction =
   | { type: 'add'; entries: Entry[] }
   | { type: 'edit'; id: number; field: Field; value: string }
+  | { type: 'useTypical'; id: number }
   | { type: 'finishEditing' }
   | { type: 'remove'; id: number }
   | { type: 'clear' }
@@ -52,6 +57,14 @@ export function drinkReducer(drink: Drink, action: DrinkAction): Drink {
         editing,
       }
     }
+    case 'useTypical':
+      return {
+        ...drink,
+        rows: drink.rows.map((row) => (row.id === action.id ? withTypical(row) : row)),
+        past,
+        future: [],
+        editing: null,
+      }
     case 'finishEditing':
       return { ...drink, past: pastWithoutNoChange(drink), editing: null }
     case 'remove':
@@ -91,40 +104,132 @@ function pastWithoutNoChange({ rows, past, editing }: Drink) {
 
 function editRow(row: Row, field: Field, value: string): Row {
   if (field === 'abv') return { ...row, abv: value, abvIsDefault: false }
-  // Renaming "Water" to "Vodka" must not leave an automatic 0% behind.
-  if (field === 'name' && row.abvIsDefault) {
-    return { ...row, name: value, abv: isAlcoholFree(value) ? '0' : '' }
-  }
-  return { ...row, [field]: value }
+  if (field === 'sugar') return { ...row, sugar: value, sugarIsTypical: false }
+  if (field === 'acid') return { ...row, acid: value, acidIsTypical: false }
+  if (field === 'volume') return { ...row, volume: value }
+
+  // Renaming "Water" to "Vodka" must not leave automatic values behind.
+  const renamed = { ...row, name: value }
+  const { sugar, sugarIsTypical, acid, acidIsTypical } = solutesFor(value)
+  if (row.abvIsDefault) renamed.abv = isAlcoholFree(value) ? '0' : ''
+  if (row.sugarIsTypical || row.sugar === '') Object.assign(renamed, { sugar, sugarIsTypical })
+  if (row.acidIsTypical || row.acid === '') Object.assign(renamed, { acid, acidIsTypical })
+  return renamed
 }
+
+function solutesFor(name: string) {
+  const typical = typicalFor(name)
+  const isTypical = typical !== null
+  return {
+    sugar: typical?.sugar ?? '',
+    acid: typical?.acid ?? '',
+    sugarIsTypical: isTypical,
+    acidIsTypical: isTypical,
+  }
+}
+
+function withTypical(row: Row): Row {
+  const abv = typicalFor(row.name)?.abv
+  return {
+    ...row,
+    ...solutesFor(row.name),
+    ...(abv !== undefined && { abv, abvIsDefault: true }),
+  }
+}
+
+/** Whether typical values are known for this liquid but not all in use. */
+export function canUseTypical(row: Row) {
+  if (typicalFor(row.name) === null) return false
+  return !(row.sugarIsTypical && row.acidIsTypical) || hasUnusualAbv(row)
+}
+
+/** Whether a liquid that normally has no alcohol is not at 0%, such as a renamed Campari. */
+export function hasUnusualAbv(row: Row) {
+  return typicalFor(row.name)?.abv === '0' && parseNumber(row.abv) !== 0
+}
+
+const UNITS = { volume: '', abv: '', sugar: ' g/L', acid: ' g/L' }
+const LABELS = { volume: 'Amount', abv: 'ABV', sugar: 'Sugar', acid: 'Acid' }
+const NUMBER_FIELDS: NumberField[] = ['volume', 'abv', 'sugar', 'acid']
 
 /** Reads a row's values. Anything missing or impossible is unknown, not left out. */
 export function readRow(row: Row) {
-  const volume = parseNumber(row.volume)
-  const abv = parseNumber(row.abv)
-  const volumeError = volume !== null && !(volume >= 0) ? 'Amount must be 0 or more' : null
-  const abvError = abv !== null && !(abv >= 0 && abv <= 100) ? 'ABV must be from 0 to 100' : null
+  const errors: Partial<Record<NumberField, string>> = {}
+
+  function read(field: NumberField) {
+    const value = parseNumber(row[field])
+    const max = FIELD_MAX[field]
+    if (value === null || (value >= 0 && value <= max)) return value
+    errors[field] = `${LABELS[field]} must be ${max === Infinity ? '0 or more' : `from 0 to ${max}${UNITS[field]}`}`
+    return null
+  }
 
   const liquid: Liquid = {
-    volumeMl: volumeError ? null : volume,
-    abvPercent: abvError ? null : abv,
+    volumeMl: read('volume'),
+    abvPercent: read('abv'),
+    sugarGPerL: read('sugar'),
+    acidGPerL: read('acid'),
   }
-  return { liquid, volumeError, abvError }
+  return { liquid, errors }
 }
 
-/** Says what is needed from a row before the result can be known, if anything. */
-export function describeIssue(row: Row) {
-  const { liquid, volumeError, abvError } = readRow(row)
-  const name = row.name.trim() || 'unnamed liquid'
+/** Says what is needed before the whole result can be known, if anything. */
+export function describeIssues(rows: Row[]) {
+  const issues = rows.map(describeIssue).filter((issue) => issue !== null)
+  return [...issues, ...describeMissingSolutes(rows)]
+}
 
-  const wrong = [volumeError && 'amount', abvError && 'ABV'].filter(Boolean)
-  if (wrong.length > 0) return `Check the ${wrong.join(' and ')} of ${name}`
+function describeIssue(row: Row) {
+  const { liquid, errors } = readRow(row)
+
+  const wrong = NUMBER_FIELDS.filter((field) => errors[field]).map(inSentence)
+  if (wrong.length > 0) return `Check the ${joinWithAnd(wrong)} of ${nameOf(row)}`
 
   const missing = [
     liquid.volumeMl === null && 'amount',
     liquid.abvPercent === null && liquid.volumeMl !== 0 && 'ABV',
   ].filter(Boolean)
-  return missing.length > 0 ? `No ${missing.join(' or ')} for ${name}` : null
+  return missing.length > 0 ? `No ${missing.join(' or ')} for ${nameOf(row)}` : null
+}
+
+/** Many liquids lack these at first, so they share one line instead of having one each. */
+function describeMissingSolutes(rows: Row[]) {
+  const namesWithout = (field: 'sugar' | 'acid') =>
+    rows
+      .filter((row) => row[field].trim() === '' && readRow(row).liquid.volumeMl !== 0)
+      .map(nameOf)
+      .join(', ')
+  const sugar = namesWithout('sugar')
+  const acid = namesWithout('acid')
+
+  if (sugar !== '' && sugar === acid) return [`Sugar and acid missing for ${sugar}`]
+  return [sugar && `Sugar missing for ${sugar}`, acid && `Acid missing for ${acid}`].filter(Boolean)
+}
+
+function nameOf(row: Row) {
+  return row.name.trim() || 'unnamed liquid'
+}
+
+function inSentence(field: NumberField) {
+  return field === 'abv' ? LABELS.abv : LABELS[field].toLowerCase()
+}
+
+function joinWithAnd(words: string[]) {
+  return words.length < 2 ? words.join() : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`
+}
+
+/** A short line for the list, such as "Sugar 25 · Acid 48". */
+export function describeSolutes({ sugar, acid }: Row) {
+  if (sugar.trim() === '' && acid.trim() === '') return 'Add sugar, acid'
+  if (sugar.trim() === '0' && acid.trim() === '0') return 'No sugar or acid'
+  return `Sugar ${sugar.trim() || '?'} · Acid ${acid.trim() || '?'}`
+}
+
+/** Says which of a row's values were filled in for you, if they are worth telling apart. */
+export function describeTypical({ sugar, acid, sugarIsTypical, acidIsTypical }: Row) {
+  if (sugarIsTypical && acidIsTypical) return sugar === '0' && acid === '0' ? '' : 'typical'
+  if (sugarIsTypical) return 'sugar typical'
+  return acidIsTypical ? 'acid typical' : ''
 }
 
 /**
