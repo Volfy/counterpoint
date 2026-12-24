@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import readme from '../../README.md?raw'
-import { describeEntry, parseEntry } from './entry.ts'
+import { describeEntry } from './drink.ts'
+import { parseEntry } from './entry.ts'
 import { entryExamples } from './entry-examples.ts'
 import { typicalValues } from './typical.ts'
 
@@ -90,9 +91,14 @@ test.each([
   ['sugar 100g 40', 'Sugar, 100 g, adds 62 ml, ignoring 40%'],
   ['sugar 100g sugar 3 acid 5', 'Sugar, 100 g, adds 62 ml, ignoring sugar 3 and acid 5'],
   ['sugar 100g acid', 'Sugar, 100 g, adds 62 ml, ignoring acid'],
-  // Nothing else can be in g yet
-  ['brandy 300 g 40', 'Brandy, 300 g (only sugar can be in g for now), 40%'],
-  ['gentian 1.2g', 'Gentian, 1.2 g (only sugar can be in g for now), ABV unknown'],
+  // Weighed liquids
+  ['brandy 300 g 40', 'Brandy, 300 g (ml needs sugar), 40%'],
+  ['brandy 300g 40 sugar', 'Brandy, 300 g (ml needs sugar), 40%, sugar ?'],
+  ['300g brandy 40% sugar 0', 'Brandy, 300 g (316.5 ml), 40%, sugar 0 g/L'],
+  ['water 1kg', 'Water, 1000 g (1001.8 ml), 0%'],
+  ['gin 60g', 'Gin, 60 g (ml needs ABV), ABV unknown'],
+  ['gin 0g', 'Gin, 0 g (0 ml), ABV unknown'],
+  ['gentian 1.2g', 'Gentian, 1.2 g (ml needs ABV and sugar), ABV unknown'],
   ['30 ml brown sugar', 'Brown sugar, 30 ml, ABV unknown'],
   ['citric acid 5', 'Citric acid, 5 ml, ABV unknown'],
   ['sugar 5', 'Sugar, 5 g, adds 3.1 ml'],

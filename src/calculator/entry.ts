@@ -5,7 +5,6 @@ import { typicalFor } from './typical.ts'
 export type Entry = {
   name: string
   amount: string
-  /** Only sugar can be worked out from g so far. */
   unit: Unit
   abv: string
   /** True while the ABV is an automatic 0% that nobody has confirmed. */
@@ -24,7 +23,7 @@ export type Entry = {
 
 export type Unit = 'ml' | 'g'
 
-type Solute = 'sugar' | 'acid'
+export type Solute = 'sugar' | 'acid'
 
 type Value = { unit: Unit | '%' | null; text: string }
 
@@ -262,33 +261,6 @@ export function isAlcoholFree(name: string) {
   return NO_ALCOHOL.has(name.toLowerCase().split(' ').at(-1)!)
 }
 
-/** Says how a line was read, such as "Gin, 30 ml, 43.1%". */
-export function describeEntry(entry: Entry) {
-  const { name, amount, unit, abv } = entry
-  const amountText = amount === '' ? 'no amount' : `${amount} ${unit}`
-  if (isDrySugar(entry)) {
-    const addedMl = describeAddedMl(Number(amount))
-    return [
-      name,
-      amountText,
-      amount !== '' && addedMl,
-      entry.ignored && `ignoring ${entry.ignored}`,
-    ]
-      .filter(Boolean)
-      .join(', ')
-  }
-  return [
-    name,
-    unit === 'g' ? `${amountText} (${ONLY_SUGAR_IN_G})` : amountText,
-    abv === '' ? 'ABV unknown' : `${abv}%`,
-    ...describeSolute('sugar', entry.sugar, entry.sugarIsTypical),
-    ...describeSolute('acid', entry.acid, entry.acidIsTypical),
-    ...(entry.unfinished ? [`${entry.unfinished} ?`] : []),
-  ].join(', ')
-}
-
-export const ONLY_SUGAR_IN_G = 'only sugar can be in g for now'
-
 export function isDrySugar({ name, unit }: Pick<Entry, 'name' | 'unit'>) {
   return unit === 'g' && isSugar(name)
 }
@@ -296,12 +268,9 @@ export function isDrySugar({ name, unit }: Pick<Entry, 'name' | 'unit'>) {
 /** Says what dissolved sugar does to the volume, such as "adds 62 ml". */
 export function describeAddedMl(sugarG: number) {
   const ml = dissolvedSugarMl(sugarG)
-  return ml !== null && ml >= 0 && ml < Infinity ? `adds ${Number(ml.toFixed(1))} ml` : null
+  return ml !== null && ml >= 0 && ml < Infinity ? `adds ${formatMl(ml)}` : null
 }
 
-/** Leaves out what is blank, and an automatic 0, which is not worth reading. */
-function describeSolute(label: Solute, value: string, isTypical: boolean) {
-  if (value === '' || (isTypical && value === '0')) return []
-  if (/[g%]$/.test(value)) return [`${label} must be in g/L, not ${value}`]
-  return [`${label} ${value} g/L${isTypical ? ' (typical)' : ''}`]
+export function formatMl(ml: number) {
+  return `${Number(ml.toFixed(1))} ml`
 }

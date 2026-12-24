@@ -34,7 +34,8 @@ export function Guide() {
               use another order.
             </li>
             <li>
-              An amount with <b>ml</b> can come before the name. The ABV then needs its <b>%</b>.
+              An amount with <b>ml</b> or <b>g</b> can come before the name. The ABV then needs its{' '}
+              <b>%</b>.
             </li>
             <li>
               If the name ends in a number, add <b>ml</b> to the amount, as with Absinth 66.
@@ -45,14 +46,48 @@ export function Guide() {
             </li>
             <li>
               Sugar goes by weight, as in <b>sugar 100g</b> or <b>brown sugar 20</b>. You can
-              also use kg. It adds 0.62 ml per g, and is taken to dissolve completely. Brown sugar counts as pure sugar. Other
-              things cannot be in g yet.
+              also use kg. It adds 0.62 ml per g, and is taken to dissolve completely. Brown sugar counts as
+              pure sugar.
             </li>
             <li>
               Decimal points and decimal commas both work. You can put commas between the parts if
               each is followed by a space, as in <b>gin, 30, 43.1</b>.
             </li>
           </ul>
+        </GuideSection>
+
+        <GuideSection title="Weighing a liquid">
+          <ul className="list-disc space-y-2 pl-5">
+            <li>
+              Add <b>g</b> or <b>kg</b> to the amount, as in <b>gin 60g 43</b>. The ml is worked out
+              from the ABV and sugar, and shown under the name. Plain numbers are still ml.
+            </li>
+            <li>
+              Both the ABV and the sugar are needed, even if they are 0, as in{' '}
+              <b>brandy 300g 40 sugar 0</b>. Without them the volume and strength are unknown. Acid
+              is not needed.
+            </li>
+            <li>
+              The liquids with typical values below already have their sugar, and most have their
+              ABV.
+            </li>
+            <li>
+              This is for liquids. Honey, powders, leaves and spices cannot be weighed yet.
+            </li>
+            <li>
+              It assumes 20 °C and leaves out the small weight of acid. The effect of sugar was
+              measured in water, so strong, sweet liqueurs are less certain.
+            </li>
+          </ul>
+          <p>
+            The weight of alcohol and water is from Lange’s Handbook of Chemistry, as given on{' '}
+            <Source href="https://en.wikipedia.org/wiki/Ethanol_(data_page)">Wikipedia</Source>, and
+            checked against the{' '}
+            <Source href="https://www.oiv.int/public/medias/2491/oiv-ma-as312-02.pdf">
+              OIV’s table
+            </Source>{' '}
+            up to 31% ABV.
+          </p>
         </GuideSection>
 
         <GuideSection title="Sugar and acid">
@@ -125,12 +160,11 @@ export function Guide() {
           <ul className="list-disc space-y-2 pl-5">
             <li>Edit any name, amount or ABV in the list. The result updates as you type.</li>
             <li>
-              In a number box, <Key>↑</Key> and <Key>↓</Key> change it by 1 ml or 0.5%. Hold{' '}
-              <Key>Shift</Key> for 10 ml or 5%. Sugar changes by 5 g/L and acid by 1, or by 50 and
-              10 with <Key>Shift</Key>.
+              In a number box, <Key>↑</Key> and <Key>↓</Key> change it by 1 ml, 1 g or 0.5%. Hold{' '}
+              <Key>Shift</Key> for ten times as much. Sugar changes by 5 g/L and acid by 1.
             </li>
             <li>
-              For sugar, press <b>ml</b> or <b>g</b> in the amount box to switch between them. The
+              Press <b>ml</b> or <b>g</b> in an amount box to switch between them. The
               number stays the same. You can also type the unit there, as in <b>100g</b> or{' '}
               <b>1.5kg</b>.
             </li>
@@ -160,7 +194,7 @@ export function Guide() {
             <li>Type 0 for the ABV if there is no alcohol.</li>
             <li>
               A blank sugar or acid only makes that total unknown. The strength and volume still
-              work.
+              work, unless the liquid is in g, which needs its sugar.
             </li>
             <li>A value that is not possible, such as 250%, also counts as unknown.</li>
           </ul>

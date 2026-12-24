@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'vitest'
+import { calculateMix } from '@/calculations/mix'
 import {
   canUseTypical,
   describeTypical,
   describeIssues,
+  describeWeighedMl,
   describeSolutes,
   drinkReducer,
   emptyDrink,
@@ -279,14 +281,10 @@ describe('dry sugar', () => {
     expect(describeIssues([row('sugar -5g')])).toEqual(['Check the amount of Sugar'])
   })
 
-  test('is unknown once renamed to something that cannot be in g', () => {
+  test('becomes a weighed liquid once renamed, with its ml unknown', () => {
     const add: DrinkAction = { type: 'add', entries: [parseEntry('sugar 100g')!] }
     const honey = run(add, edit('Honey', 'name')).rows[0]
-    expect(readRow(honey)).toMatchObject({
-      ingredient: { volumeMl: null },
-      errors: { amount: 'Only sugar can be in g for now' },
-    })
-    expect(describeIssues([honey])[0]).toBe('Check the amount of Honey')
+    expect(readRow(honey)).toMatchObject({ ingredient: { volumeMl: null }, amount: 100, errors: {} })
   })
 
   test('does not keep what it has no use for', () => {
@@ -318,5 +316,57 @@ describe('dry sugar', () => {
   ])('typing "%s" as its amount gives %o', (typed, expected) => {
     const add: DrinkAction = { type: 'add', entries: [parseEntry('sugar 100g')!] }
     expect(run(add, edit(typed)).rows[0]).toMatchObject(expected)
+  })
+})
+
+describe('a weighed liquid', () => {
+  const row = (line: string) => ({ ...parseEntry(line)!, id: 1 })
+  const mixOf = (...lines: string[]) =>
+    calculateMix(lines.map((line) => readRow(row(line)).ingredient))
+
+  test('makes the Calypso of about 600 ml, 21% and 217 g/L', () => {
+    const mix = mixOf('brandy 300g 40 sugar 0', 'water 200g', 'sugar 130g')
+    expect(mix.volumeMl).toBeCloseTo(597.4, 1)
+    expect(mix.abvPercent).toBeCloseTo(21.2, 1)
+    expect(mix.sugarGPerL).toBeCloseTo(217.6, 1)
+    expect(mix.acidG).toBeNull()
+  })
+
+  test('needs its ABV and sugar, but not its acid', () => {
+    expect(mixOf('brandy 300g 40 sugar 0').volumeMl).toBeCloseTo(316.5, 1)
+    expect(mixOf('brandy 300g 40')).toMatchObject({ volumeMl: null, alcoholMl: null, abvPercent: null })
+    expect(mixOf('brandy 300g sugar 0').volumeMl).toBeNull()
+  })
+
+  test.each([
+    [['brandy 300g 40 acid 0'], ['Sugar missing for Brandy, needed to turn g into ml']],
+    [
+      ['gentian 1.2g', 'campari 30 25'],
+      [
+        'ABV and sugar missing for Gentian, needed to turn g into ml',
+        'Sugar missing for Campari',
+        'Acid missing for Gentian, Campari',
+      ],
+    ],
+    [['brandy 300g 40 sugar 0'], ['Acid missing for Brandy']],
+    [['brandy 300g 250 acid 0'], ['Check the ABV of Brandy', 'Sugar missing for Brandy']],
+    [['gin 0g'], []],
+  ])('%j lacks %j', (lines, issues) => {
+    expect(describeIssues(lines.map(row))).toEqual(issues)
+  })
+
+  test('cannot hold more alcohol and sugar than fits', () => {
+    const { ingredient, errors } = readRow(row('spirit 100g 95 sugar 250'))
+    expect(ingredient).toMatchObject({ volumeMl: null })
+    expect(errors.sugar).toBe('No liquid can have this much alcohol and sugar at once')
+  })
+
+  test.each([
+    ['brandy 300g 40 sugar 0', '316.5 ml'],
+    ['brandy 300g 40', '? ml'],
+    ['brandy 300 40', ''],
+    ['sugar 100g', ''],
+  ])('"%s" shows "%s" in the list', (line, ml) => {
+    expect(describeWeighedMl(row(line))).toBe(ml)
   })
 })
