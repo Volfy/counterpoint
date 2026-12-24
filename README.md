@@ -44,16 +44,17 @@ Type a name, an amount in ml and an ABV, then press Enter. Only the name is need
 - After the amount, type `sugar` or `acid` and a number in g/L, in either order. If a label says g per 100 ml, multiply by 10.
 - Or click the small line under a name to open the boxes. They close when you press Enter or click elsewhere.
 - The liquids below fill in typical values by themselves. The whole name has to match, so tonic water and sloe gin stay blank.
-- Type over a typical value if you know better. **Use typical**, beside the boxes, brings both back.
+- Type over a typical value if you know better. **Use typical**, beside the boxes, brings them back.
+- If one of these normally has no alcohol but is not at 0%, the list points it out, for example after you rename Campari to simple syrup. Your ABV stays unless you press **Use typical**.
 
-| Typical values, g/L | Sugar | Acid |
-| --- | --- | --- |
-| water, soda water, sparkling water, ice, melted ice | 0 | 0 |
-| gin, vodka, whisky, whiskey, tequila, mezcal | 0 | 0 |
-| lemon juice | 25 | 48 |
-| lime juice | 17 | 46 |
-| 1:1 syrup, simple syrup | 615 | 0 |
-| 2:1 syrup | 885 | 0 |
+| Typical values | ABV % | Sugar g/L | Acid g/L |
+| --- | --- | --- | --- |
+| water, soda water, sparkling water, ice, melted ice | 0 | 0 | 0 |
+| gin, vodka, whisky, whiskey, tequila, mezcal | varies | 0 | 0 |
+| lemon juice | 0 | 25 | 48 |
+| lime juice | 0 | 17 | 46 |
+| 1:1 syrup, simple syrup | 0 | 615 | 0 |
+| 2:1 syrup | 0 | 885 | 0 |
 
 Syrup ratios are sugar to water by weight, calculated from the [USDA sucrose table](https://www.ams.usda.gov/sites/default/files/media/SucroseConversionTableXV.pdf). Juice acid is citric acid in fresh juice, from [Penniston et al. 2008](https://pmc.ncbi.nlm.nih.gov/articles/PMC2637791), and juice sugar is from USDA food data. Fresh juice varies from fruit to fruit.
 

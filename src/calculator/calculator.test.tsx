@@ -266,3 +266,37 @@ describe('leaving sugar and acid', () => {
     expect(sugarBox()).toBeNull()
   })
 })
+
+describe('a liquid that normally has no alcohol', () => {
+  const hint = () => screen.queryByText(/is usually 0% ABV/)
+
+  test('is pointed out once renamed, and can be set to typical', async () => {
+    await user.keyboard('campari 30 25{Enter}')
+    await user.clear(field('Name'))
+    await user.type(field('Name'), 'Simple syrup')
+    expect(hint()).toBeNull()
+    await user.keyboard('{Enter}')
+    expect(hint()?.textContent).toContain('Simple syrup is usually 0% ABV')
+    expect(field('Simple syrup, ABV %').value).toBe('25')
+
+    await user.click(button('Use typical'))
+    expect(result()).toMatchObject({ values: ['0.0%', '30.0 ml', '0.0 ml'], perLitre: ['615 g/L', '0.0 g/L'] })
+    expect(hint()).toBeNull()
+    expect(document.activeElement).toBe(button(/^Simple syrup: /))
+    await user.click(undoButton())
+    expect(field('Simple syrup, ABV %').value).toBe('25')
+    expect(hint()).toBeTruthy()
+  })
+
+  test('is pointed out when typed with an ABV, with one button even when open', async () => {
+    await user.keyboard('simple syrup 20 25{Enter}')
+    await user.click(button(/^Simple syrup: /))
+    await user.keyboard('600')
+    expect(screen.getAllByRole('button', { name: 'Use typical' })).toHaveLength(1)
+  })
+
+  test('is not pointed out at 0%, nor are spirits and other names', async () => {
+    await user.keyboard('water 20 0{Enter}gin 30 47{Enter}hard soda 100 5{Enter}')
+    expect(hint()).toBeNull()
+  })
+})

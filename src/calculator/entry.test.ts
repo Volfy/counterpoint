@@ -9,8 +9,8 @@ test.each(entryExamples)('the guide is right that "$type" reads as "$reads"', ({
   expect(readme).toContain(`| \`${type}\` | ${reads} |`)
 })
 
-test.each(typicalValues)('README.md lists the typical values of $names', ({ names, sugar, acid }) => {
-  expect(readme).toContain(`| ${names.join(', ')} | ${sugar} | ${acid} |`)
+test.each(typicalValues)('README.md lists the typical values of $names', ({ names, abv, sugar, acid }) => {
+  expect(readme).toContain(`| ${names.join(', ')} | ${abv ?? 'varies'} | ${sugar} | ${acid} |`)
 })
 
 test.each([

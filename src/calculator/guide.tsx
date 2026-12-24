@@ -66,21 +66,28 @@ export function Guide() {
             </li>
             <li>
               Type over a typical value if you know better. <b>Use typical</b>, beside the boxes,
-              brings both back.
+              brings them back.
+            </li>
+            <li>
+              If one of these normally has no alcohol but is not at 0%, the list points it out, for
+              example after you rename Campari to simple syrup. Your ABV stays unless you press{' '}
+              <b>Use typical</b>.
             </li>
           </ul>
           <table className="w-full text-left">
             <thead className="text-sm text-muted-foreground">
               <tr className="border-b">
-                <th className="py-2 pr-4 font-normal">Typical values, g/L</th>
-                <th className="py-2 pr-4 text-right font-normal">Sugar</th>
-                <th className="py-2 text-right font-normal">Acid</th>
+                <th className="py-2 pr-4 font-normal">Typical values</th>
+                <th className="py-2 pr-4 text-right font-normal">ABV %</th>
+                <th className="py-2 pr-4 text-right font-normal">Sugar g/L</th>
+                <th className="py-2 text-right font-normal">Acid g/L</th>
               </tr>
             </thead>
             <tbody>
-              {typicalValues.map(({ names, sugar, acid }) => (
+              {typicalValues.map(({ names, abv, sugar, acid }) => (
                 <tr key={names[0]} className="border-b align-top">
                   <td className="py-2 pr-4">{names.join(', ')}</td>
+                  <td className="py-2 pr-4 text-right font-mono tabular-nums">{abv ?? 'varies'}</td>
                   <td className="py-2 pr-4 text-right font-mono tabular-nums">{sugar}</td>
                   <td className="py-2 text-right font-mono tabular-nums">{acid}</td>
                 </tr>

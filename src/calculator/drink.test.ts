@@ -228,6 +228,20 @@ describe('typical sugar and acid', () => {
     expect(after(...changed, useTypical, undo)).toMatchObject({ sugar: '30', acid: '55' })
   })
 
+  test('include 0% for a liquid without alcohol, as one step to undo', () => {
+    const syrup = [edit('25', 'abv'), edit('Simple syrup', 'name')]
+    expect(after(...syrup)).toMatchObject({ abv: '25', sugar: '615' })
+    expect(canUseTypical(after(...syrup))).toBe(true)
+    expect(after(...syrup, useTypical)).toMatchObject({ abv: '0', sugar: '615', acid: '0' })
+    expect(after(...syrup, useTypical, undo).abv).toBe('25')
+  })
+
+  test('leave the ABV of a spirit alone', () => {
+    const gin = run(add('gin 30 47 sugar 2'), useTypical).rows[0]
+    expect(gin).toMatchObject({ abv: '47', sugar: '0' })
+    expect(canUseTypical(gin)).toBe(false)
+  })
+
   test('are not offered when none are known', () => {
     expect(canUseTypical(run(add('campari 30 25 sugar 250')).rows[0])).toBe(false)
   })

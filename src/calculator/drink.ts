@@ -60,7 +60,7 @@ export function drinkReducer(drink: Drink, action: DrinkAction): Drink {
     case 'useTypical':
       return {
         ...drink,
-        rows: drink.rows.map((row) => (row.id === action.id ? { ...row, ...solutesFor(row.name) } : row)),
+        rows: drink.rows.map((row) => (row.id === action.id ? withTypical(row) : row)),
         past,
         future: [],
         editing: null,
@@ -128,9 +128,24 @@ function solutesFor(name: string) {
   }
 }
 
-/** Whether typical values are known for this liquid but not both in use. */
+function withTypical(row: Row): Row {
+  const abv = typicalFor(row.name)?.abv
+  return {
+    ...row,
+    ...solutesFor(row.name),
+    ...(abv !== undefined && { abv, abvIsDefault: true }),
+  }
+}
+
+/** Whether typical values are known for this liquid but not all in use. */
 export function canUseTypical(row: Row) {
-  return typicalFor(row.name) !== null && !(row.sugarIsTypical && row.acidIsTypical)
+  if (typicalFor(row.name) === null) return false
+  return !(row.sugarIsTypical && row.acidIsTypical) || hasUnusualAbv(row)
+}
+
+/** Whether a liquid that normally has no alcohol is not at 0%, such as a renamed Campari. */
+export function hasUnusualAbv(row: Row) {
+  return typicalFor(row.name)?.abv === '0' && parseNumber(row.abv) !== 0
 }
 
 const LABELS = { volume: 'Amount', abv: 'ABV', sugar: 'Sugar', acid: 'Acid' }

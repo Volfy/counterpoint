@@ -12,6 +12,7 @@ import {
   drinkReducer,
   emptyDrink,
   FIELD_MAX,
+  hasUnusualAbv,
   nudge,
   readRow,
   type DrinkAction,
@@ -154,6 +155,12 @@ export function Calculator() {
                     key={row.id}
                     row={row}
                     isOpen={row.id === openId}
+                    // Half-typed names and numbers are not worth a remark yet.
+                    suggestTypical={
+                      hasUnusualAbv(row) &&
+                      drink.editing !== `${row.id} name` &&
+                      drink.editing !== `${row.id} abv`
+                    }
                     onToggle={() => setOpenId(row.id === openId ? null : row.id)}
                     // Another row may have just been opened, so only ever close this one.
                     onLeave={() => setOpenId((id) => (id === row.id ? null : id))}
@@ -164,7 +171,7 @@ export function Calculator() {
                     onFinishEditing={() => dispatch({ type: 'finishEditing' })}
                     onUseTypical={() => {
                       dispatchAndRefocus({ type: 'useTypical', id: row.id })
-                      setAnnouncement(`Using typical sugar and acid for ${row.name}`)
+                      setAnnouncement(`Using typical values for ${row.name}`)
                     }}
                     onEnter={() => {
                       entryRef.current?.focus()
@@ -245,6 +252,8 @@ type LiquidRowProps = {
   row: Row
   /** Whether sugar and acid can be changed. */
   isOpen: boolean
+  /** Whether to point out that this normally has no alcohol. */
+  suggestTypical: boolean
   onToggle: () => void
   /** Called after clicking or tabbing away from sugar and acid. */
   onLeave: () => void
@@ -259,6 +268,7 @@ type LiquidRowProps = {
 function LiquidRow({
   row,
   isOpen,
+  suggestTypical,
   onToggle,
   onLeave,
   onUseTypical,
@@ -378,7 +388,8 @@ function LiquidRow({
             <Input {...numberField('acid')} aria-label={`${label}, acid g/L`} />
           </label>
           g/L
-          {canUseTypical(row) ? (
+          {/* The line below has the same button, so one is enough. */}
+          {canUseTypical(row) && !suggestTypical && (
             <Button
               variant="ghost"
               className="h-11 px-2 text-sm text-foreground underline underline-offset-4"
@@ -390,10 +401,25 @@ function LiquidRow({
             >
               Use typical
             </Button>
-          ) : (
-            row.sugarIsTypical && <span>· typical</span>
           )}
+          {row.sugarIsTypical && row.acidIsTypical && <span>· typical</span>}
         </div>
+      )}
+      {suggestTypical && (
+        <p className="flex flex-wrap items-center text-sm">
+          {label} is usually 0% ABV.
+          <Button
+            variant="ghost"
+            className="h-11 px-2 text-sm underline underline-offset-4"
+            onClick={() => {
+              // This line goes away too. The small line stays, and opens no keyboard on a phone.
+              toggleRef.current?.focus()
+              onUseTypical()
+            }}
+          >
+            Use typical
+          </Button>
+        </p>
       )}
       {errorText && (
         <p id={errorId} className="pb-1 text-sm text-destructive">
