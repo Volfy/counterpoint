@@ -1,121 +1,96 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { calculateMix, type Liquid } from '@/calculations/mix'
+import { MixResult } from '@/components/mix-result'
+import { ThemeToggle } from '@/components/theme-toggle'
+
+type ExampleDrink = {
+  name: string
+  description: string
+  liquids: (Liquid & { name: string })[]
+}
+
+// Example content until the calculator makes this editable.
+const negroni: ExampleDrink = {
+  name: 'Negroni',
+  description: 'Every ABV is known',
+  liquids: [
+    { name: 'Gin', volumeMl: 30, abvPercent: 43.1 },
+    { name: 'Campari', volumeMl: 30, abvPercent: 25 },
+    { name: 'Sweet vermouth', volumeMl: 30, abvPercent: 15 },
+    { name: 'Melted ice', volumeMl: 25, abvPercent: 0 },
+  ],
+}
+
+const examples: ExampleDrink[] = [
+  negroni,
+  {
+    name: 'Negroni with absinthe',
+    description: 'One unknown ABV, even in a small amount, makes the strength unknown',
+    liquids: [...negroni.liquids, { name: 'Absinth 66', volumeMl: 5, abvPercent: null }],
+  },
+  {
+    name: 'Lemonade',
+    description: 'No alcohol is 0%, not unknown',
+    liquids: [
+      { name: 'Lemon juice', volumeMl: 30, abvPercent: 0 },
+      { name: 'Syrup', volumeMl: 30, abvPercent: 0 },
+      { name: 'Water', volumeMl: 150, abvPercent: 0 },
+    ],
+  },
+]
 
 function App() {
-  const [count, setCount] = useState(0)
-
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <div className="mx-auto max-w-4xl px-4 sm:px-8">
+      <header className="flex h-14 items-center justify-between border-b">
+        <span className="font-heading font-medium">Counterpoint</span>
+        <ThemeToggle />
+      </header>
 
-      <div className="ticks"></div>
+      <main className="space-y-16 py-10">
+        <h1 className="sr-only">Example drinks</h1>
+        {examples.map((drink) => (
+          <Example key={drink.name} drink={drink} />
+        ))}
+      </main>
+    </div>
+  )
+}
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+function Example({ drink }: { drink: ExampleDrink }) {
+  return (
+    <article>
+      <h2 className="font-heading text-3xl font-semibold tracking-tight">{drink.name}</h2>
+      <p className="mt-1 font-heading text-muted-foreground">{drink.description}</p>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+      <div className="mt-8 grid items-start gap-10 md:grid-cols-[1fr_15rem]">
+        <table className="w-full">
+          <thead className="text-sm text-muted-foreground">
+            <tr className="border-b">
+              <th className="py-2 text-left font-normal">Liquid</th>
+              <th className="w-20 py-2 text-right font-normal">ml</th>
+              <th className="w-24 py-2 text-right font-normal">ABV %</th>
+            </tr>
+          </thead>
+          <tbody>
+            {drink.liquids.map((liquid) => (
+              <tr key={liquid.name} className="border-b">
+                <th scope="row" className="py-3 text-left font-normal">
+                  {liquid.name}
+                </th>
+                <td className="py-3 text-right font-mono tabular-nums">
+                  {liquid.volumeMl.toFixed(1)}
+                </td>
+                <td className="py-3 text-right font-mono tabular-nums">
+                  {liquid.abvPercent === null ? 'Unknown' : liquid.abvPercent.toFixed(1)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <MixResult mix={calculateMix(drink.liquids)} />
+      </div>
+    </article>
   )
 }
 
