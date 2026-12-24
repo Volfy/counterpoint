@@ -6,9 +6,9 @@ export type Liquid = {
 
 export type Mix = {
   volumeMl: number
-  /** `null` when any liquid's ABV is unknown. */
+  /** `null` when any liquid above 0 ml has an unknown ABV. */
   alcoholMl: number | null
-  /** `null` when any liquid's ABV is unknown, or when there is no liquid at all. */
+  /** `null` when `alcoholMl` is unknown, or when there is no liquid at all. */
   abvPercent: number | null
 }
 
@@ -25,6 +25,9 @@ export function calculateMix(liquids: readonly Liquid[]): Mix {
 
   for (const liquid of liquids) {
     assertValid(liquid)
+    // 0 ml adds no alcohol, even when its ABV is unknown.
+    if (liquid.volumeMl === 0) continue
+
     volumeMl += liquid.volumeMl
     alcoholMl =
       alcoholMl === null || liquid.abvPercent === null

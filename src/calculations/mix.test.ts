@@ -52,6 +52,13 @@ describe('unknown ABV', () => {
       abvPercent: null,
     })
   })
+
+  test('does not matter for a 0 ml amount', () => {
+    const mix = calculateMix([known, { volumeMl: 0, abvPercent: null }])
+    expect(mix.volumeMl).toBe(60)
+    expect(mix.alcoholMl).toBeCloseTo(24)
+    expect(mix.abvPercent).toBeCloseTo(40)
+  })
 })
 
 describe('no alcohol or no liquid', () => {
@@ -75,6 +82,10 @@ describe('no alcohol or no liquid', () => {
   })
 })
 
+test('100% ABV is allowed', () => {
+  expect(calculateMix([{ volumeMl: 30, abvPercent: 100 }]).abvPercent).toBeCloseTo(100)
+})
+
 describe('impossible values are rejected', () => {
   test.each([-1, NaN, Infinity])('volume %s', (volumeMl) => {
     expect(() => calculateMix([{ volumeMl, abvPercent: 40 }])).toThrow(RangeError)
@@ -82,6 +93,10 @@ describe('impossible values are rejected', () => {
 
   test.each([-1, 100.1, NaN, Infinity])('ABV %s', (abvPercent) => {
     expect(() => calculateMix([{ volumeMl: 30, abvPercent }])).toThrow(RangeError)
+  })
+
+  test('even when the amount is 0 ml', () => {
+    expect(() => calculateMix([{ volumeMl: 0, abvPercent: 101 }])).toThrow(RangeError)
   })
 
   test('even after a liquid with unknown ABV', () => {
