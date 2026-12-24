@@ -1,10 +1,11 @@
-import { Undo2, X } from 'lucide-react'
+import { Redo2, Undo2, X } from 'lucide-react'
 import { useEffect, useReducer, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { calculateMix } from '@/calculations/mix'
 import { MixResult, MixSummary } from '@/components/mix-result'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { drinkReducer, emptyDrink, nudge, readRow, type Row } from './drink.ts'
+import { drinkReducer, emptyDrink, nudge, readRow, type DrinkAction, type Row } from './drink.ts'
 import { describeEntry, parseEntry, type Entry } from './entry.ts'
 import { Guide } from './guide.tsx'
 
@@ -23,6 +24,7 @@ export function Calculator() {
 
   const entry = parseEntry(line)
   const canUndo = drink.past.length > 0
+  const canRedo = drink.future.length > 0
 
   const counted = drink.rows.flatMap((row) => {
     const result = readRow(row)
@@ -34,20 +36,35 @@ export function Calculator() {
     drink.rows.length - counted.length,
   )
 
+  /** Selects the focused number again after changing it, so typing replaces it. */
+  function dispatchAndSelect(action: DrinkAction) {
+    flushSync(() => dispatch(action))
+    const focused = document.activeElement
+    if (focused instanceof HTMLInputElement && focused.matches('[inputmode=decimal]')) {
+      focused.select()
+    }
+  }
+
   function undo() {
     if (!canUndo) return
-    dispatch({ type: 'undo' })
+    dispatchAndSelect({ type: 'undo' })
     setAnnouncement('Undone')
+  }
+
+  function redo() {
+    if (!canRedo) return
+    dispatchAndSelect({ type: 'redo' })
+    setAnnouncement('Redone')
   }
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      const isUndo =
-        (event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === 'z'
-      // Text still in the entry box keeps the browser's own undo.
-      if (!isUndo || (event.target === entryRef.current && line !== '')) return
+      const isShortcut = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z'
+      // Text still in the entry box keeps the browser's own undo and redo.
+      if (!isShortcut || (event.target === entryRef.current && line !== '')) return
       event.preventDefault()
-      undo()
+      if (event.shiftKey) redo()
+      else undo()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
@@ -108,6 +125,9 @@ export function Calculator() {
                     key={row.id}
                     row={row}
                     onEdit={(field, value) => dispatch({ type: 'edit', id: row.id, field, value })}
+                    onNudge={(field, value) =>
+                      dispatchAndSelect({ type: 'edit', id: row.id, field, value })
+                    }
                     onFinishEditing={() => dispatch({ type: 'finishEditing' })}
                     onEnter={() => entryRef.current?.focus()}
                     onRemove={() => {
@@ -131,15 +151,14 @@ export function Calculator() {
             </p>
           )}
 
-          <Button
-            variant="ghost"
-            className="mt-3 -ml-3 h-11 px-3 text-base aria-disabled:opacity-50"
-            onClick={undo}
-            disabled={!canUndo}
-            focusableWhenDisabled
-          >
-            <Undo2 /> Undo
-          </Button>
+          <div className="mt-3 -ml-3 flex gap-2">
+            <HistoryButton onClick={undo} disabled={!canUndo}>
+              <Undo2 /> Undo
+            </HistoryButton>
+            <HistoryButton onClick={redo} disabled={!canRedo}>
+              <Redo2 /> Redo
+            </HistoryButton>
+          </div>
         </div>
 
         <div className="sticky top-6 hidden md:block">
@@ -152,6 +171,20 @@ export function Calculator() {
         {announcement}
       </p>
     </>
+  )
+}
+
+type HistoryButtonProps = { onClick: () => void; disabled: boolean; children: React.ReactNode }
+
+function HistoryButton(props: HistoryButtonProps) {
+  return (
+    <Button
+      variant="ghost"
+      className="h-11 px-3 text-base aria-disabled:opacity-50"
+      // Stay focused when there is nothing left to undo or redo.
+      focusableWhenDisabled
+      {...props}
+    />
   )
 }
 
@@ -169,12 +202,20 @@ function resultNote(unknown: { name: string }[], leftOut: number) {
 type LiquidRowProps = {
   row: Row
   onEdit: (field: keyof Entry, value: string) => void
+  onNudge: (field: keyof Entry, value: string) => void
   onFinishEditing: () => void
   onEnter: () => void
   onRemove: () => void
 }
 
-function LiquidRow({ row, onEdit, onFinishEditing, onEnter, onRemove }: LiquidRowProps) {
+function LiquidRow({
+  row,
+  onEdit,
+  onNudge,
+  onFinishEditing,
+  onEnter,
+  onRemove,
+}: LiquidRowProps) {
   const result = readRow(row)
   const problem = 'problem' in result ? result.problem : null
   const problemId = `problem-${row.id}`
@@ -203,7 +244,7 @@ function LiquidRow({ row, onEdit, onFinishEditing, onEnter, onRemove }: LiquidRo
         event.preventDefault()
         const size = event.shiftKey ? step * 10 : step
         const value = nudge(row[name], event.key === 'ArrowUp' ? size : -size, max)
-        if (value !== row[name]) onEdit(name, value)
+        if (value !== row[name]) onNudge(name, value)
       },
     }
   }

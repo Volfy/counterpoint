@@ -89,6 +89,37 @@ test('removing keeps focus in the list and can be undone', async () => {
   expect(result().values[1]).toBe('90.0 ml')
 })
 
+test.each(['Control', 'Meta'])('%s+Shift+Z redoes what was undone', async (key) => {
+  await user.keyboard('gin 30 40{Enter}')
+  await user.click(field('Gin, ml'))
+  await user.keyboard('45')
+  await user.keyboard(`{${key}>}z{/${key}}`)
+  expect(field('Gin, ml').value).toBe('30')
+  // With Shift held, browsers report a capital Z.
+  await user.keyboard(`{${key}>}{Shift>}Z{/Shift}{/${key}}`)
+  expect(field('Gin, ml').value).toBe('45')
+})
+
+test('typing after a nudge, undo or redo replaces the number', async () => {
+  await user.keyboard('gin 30 40{Enter}')
+  await user.click(field('Gin, ml'))
+  await user.keyboard('{ArrowUp}45')
+  expect(field('Gin, ml').value).toBe('45')
+  await user.keyboard('{Control>}z{/Control}50')
+  expect(field('Gin, ml').value).toBe('50')
+  await user.keyboard('{Control>}z{Shift>}Z{/Shift}{/Control}60')
+  expect(field('Gin, ml').value).toBe('60')
+})
+
+test('the Redo button works, and is off when there is nothing to redo', async () => {
+  const redoButton = screen.getByRole('button', { name: 'Redo' })
+  await user.keyboard('gin 30 40{Enter}')
+  expect(redoButton.getAttribute('aria-disabled')).toBe('true')
+  await user.click(undoButton())
+  await user.click(redoButton)
+  expect(field('Gin, ml').value).toBe('30')
+})
+
 test('the undo shortcut leaves text in the entry box to the browser', async () => {
   await user.keyboard('gin 30 40{Enter}rum')
   await user.keyboard('{Control>}z{/Control}')

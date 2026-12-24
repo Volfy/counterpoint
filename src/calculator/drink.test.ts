@@ -42,6 +42,32 @@ describe('undo', () => {
   })
 })
 
+describe('redo', () => {
+  const redo: DrinkAction = { type: 'redo' }
+  const volume = (...actions: DrinkAction[]) => run(addGin, ...actions).rows[0].volume
+  const finish: DrinkAction = { type: 'finishEditing' }
+
+  test('steps forward through everything undone, in order', () => {
+    const undone = [edit('45'), finish, edit('60'), undo, undo]
+    expect(volume(...undone)).toBe('30')
+    expect(volume(...undone, redo)).toBe('45')
+    expect(volume(...undone, finish, redo, redo)).toBe('60')
+  })
+
+  test('can be undone again', () => {
+    expect(volume(edit('45'), undo, redo, undo)).toBe('30')
+  })
+
+  test.each<[string, DrinkAction]>([
+    ['adding', addGin],
+    ['editing', edit('50')],
+    ['removing', { type: 'remove', id: 1 }],
+  ])('%s clears what could be redone', (_, change) => {
+    const changed = run(addGin, edit('45'), undo, change)
+    expect(drinkReducer(changed, redo)).toEqual(changed)
+  })
+})
+
 test('never reuses an id, so rows keep their identity after undo', () => {
   expect(run(addGin, undo, addGin).rows[0].id).toBe(2)
 })

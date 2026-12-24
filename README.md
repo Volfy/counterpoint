@@ -43,8 +43,9 @@ Type a name, an amount in ml and an ABV, then press Enter. Only the name is need
 | Shift + ↑ / ↓ | Changes it by 10 ml or 5% |
 | Enter in the list | Goes back to the entry box |
 | ⌘ Z or Ctrl Z | Undoes the last change |
+| ⌘ Shift Z or Ctrl Shift Z | Redoes what was undone |
 
-Changes made to one value in one go undo together.
+Undo and Redo are also buttons under the list. Changes made to one value in one go undo together. Once you make a new change, there is nothing to redo.
 
 ### Unknown and missing values
 

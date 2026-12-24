@@ -57,6 +57,10 @@ export function Guide() {
               Undo with the button, <Key>⌘ Z</Key> or <Key>Ctrl Z</Key>. Changes made to one value
               in one go undo together.
             </li>
+            <li>
+              Redo with the button, <Key>⌘ Shift Z</Key> or <Key>Ctrl Shift Z</Key>. Once you make
+              a new change, there is nothing to redo.
+            </li>
           </ul>
         </GuideSection>
 

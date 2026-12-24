@@ -7,6 +7,8 @@ export type Drink = {
   rows: Row[]
   /** Earlier versions of the rows, oldest first. */
   past: Row[][]
+  /** Undone versions of the rows, next to redo first. Cleared by any new change. */
+  future: Row[][]
   /** The field being changed. Its changes undo together, as one step. */
   editing: string | null
   nextId: number
@@ -18,8 +20,9 @@ export type DrinkAction =
   | { type: 'finishEditing' }
   | { type: 'remove'; id: number }
   | { type: 'undo' }
+  | { type: 'redo' }
 
-export const emptyDrink: Drink = { rows: [], past: [], editing: null, nextId: 1 }
+export const emptyDrink: Drink = { rows: [], past: [], future: [], editing: null, nextId: 1 }
 
 export function drinkReducer(drink: Drink, action: DrinkAction): Drink {
   const past = [...drink.past, drink.rows]
@@ -30,6 +33,7 @@ export function drinkReducer(drink: Drink, action: DrinkAction): Drink {
       return {
         rows: [...drink.rows, ...added],
         past,
+        future: [],
         editing: null,
         nextId: drink.nextId + added.length,
       }
@@ -41,6 +45,7 @@ export function drinkReducer(drink: Drink, action: DrinkAction): Drink {
         ...drink,
         rows: drink.rows.map((row) => (row.id === id ? { ...row, [field]: value } : row)),
         past: drink.editing === editing ? drink.past : past,
+        future: [],
         editing,
       }
     }
@@ -51,11 +56,23 @@ export function drinkReducer(drink: Drink, action: DrinkAction): Drink {
         ...drink,
         rows: drink.rows.filter((row) => row.id !== action.id),
         past,
+        future: [],
         editing: null,
       }
     case 'undo': {
       const rows = drink.past.at(-1)
-      return rows ? { ...drink, rows, past: drink.past.slice(0, -1), editing: null } : drink
+      if (!rows) return drink
+      return {
+        ...drink,
+        rows,
+        past: drink.past.slice(0, -1),
+        future: [drink.rows, ...drink.future],
+        editing: null,
+      }
+    }
+    case 'redo': {
+      const [rows, ...future] = drink.future
+      return rows ? { ...drink, rows, past, future, editing: null } : drink
     }
   }
 }
