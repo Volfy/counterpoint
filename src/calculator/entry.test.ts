@@ -1,10 +1,11 @@
 import { expect, test } from 'vitest'
 import readme from '../../README.md?raw'
-import { describeEntry, parseEntry } from './entry.ts'
-import { entryExamples } from './entry-examples.ts'
+import { describeEntry } from './drink.ts'
+import { parseEntry } from './entry.ts'
+import { basicExamples, moreExamples } from './entry-examples.ts'
 import { typicalValues } from './typical.ts'
 
-test.each(entryExamples)('the guide is right that "$type" reads as "$reads"', ({ type, reads }) => {
+test.each([...basicExamples, ...moreExamples])('the guide is right that "$type" reads as "$reads"', ({ type, reads }) => {
   expect(describeEntry(parseEntry(type)!)).toBe(reads)
   expect(readme).toContain(`| \`${type}\` | ${reads} |`)
 })
@@ -90,13 +91,45 @@ test.each([
   ['sugar 100g 40', 'Sugar, 100 g, adds 62 ml, ignoring 40%'],
   ['sugar 100g sugar 3 acid 5', 'Sugar, 100 g, adds 62 ml, ignoring sugar 3 and acid 5'],
   ['sugar 100g acid', 'Sugar, 100 g, adds 62 ml, ignoring acid'],
-  // Nothing else can be in g yet
-  ['brandy 300 g 40', 'Brandy, 300 g (only sugar can be in g for now), 40%'],
-  ['gentian 1.2g', 'Gentian, 1.2 g (only sugar can be in g for now), ABV unknown'],
+  // Weighed liquids
+  ['brandy 300 g 40', 'Brandy, 300 g (ml needs sugar), 40%'],
+  ['brandy 300g 40 sugar', 'Brandy, 300 g (ml needs sugar), 40%, sugar ?'],
+  ['300g brandy 40% sugar 0', 'Brandy, 300 g (316.5 ml), 40%, sugar 0 g/L'],
+  ['water 1kg', 'Water, 1000 g (1001.8 ml), 0%'],
+  ['gin 60g', 'Gin, 60 g (ml needs ABV), ABV unknown'],
+  ['gin 0g', 'Gin, 0 g (0 ml), ABV unknown'],
+  ['gentian 1.2g', 'Gentian, 1.2 g (ml needs ABV and sugar, liquids only), ABV unknown'],
+  ['citric solution 100g 0 sugar 0 acid 500', 'Citric solution, 100 g (83.4 ml), 0%, sugar 0 g/L, acid 500 g/L'],
+  ['brandy 300g 250 sugar 0', 'Brandy, 300 g (ABV must be from 0 to 100), 250%, sugar 0 g/L'],
+  [
+    'spirit 100g 95 sugar 250',
+    'Spirit, 100 g (too much alcohol, sugar and acid for one liquid), 95%, sugar 250 g/L',
+  ],
+  // ABV or amount after the sugar or acid
+  ['brandy 300g sugar 0 40', 'Brandy, 300 g (316.5 ml), 40%, sugar 0 g/L'],
+  ['300g brandy sugar 0 40', 'Brandy, 300 g (316.5 ml), 40%, sugar 0 g/L'],
+  ['campari 30 sugar 250 acid 1 25%', 'Campari, 30 ml, 25%, sugar 250 g/L, acid 1 g/L'],
+  ['brandy 300g sugar 0 40% acid 0', 'Brandy, 300 g (316.5 ml), 40%, sugar 0 g/L, acid 0 g/L'],
+  ['brandy 300g sugar 0 40 acid 0', 'Brandy, 300 g (316.5 ml), 40%, sugar 0 g/L, acid 0 g/L'],
+  ['brandy 300g sugar 0 40% acid', 'Brandy, 300 g (316.5 ml), 40%, sugar 0 g/L, acid ?'],
+  ['brandy 40% sugar 0 300g acid 0', 'Brandy, 300 g (316.5 ml), 40%, sugar 0 g/L, acid 0 g/L'],
+  // Anything else that looks like a value but ends up in the name is pointed out
+  [
+    'brandy sugar 0 300g 40',
+    'Brandy sugar 0, 300 g (ml needs sugar), 40%, with “sugar 0” read as part of the name',
+  ],
+  ['brandy 300g old 30 40', 'Brandy 300g old, 30 ml, 40%, with “300g” read as part of the name'],
+  // Impossible sugar and acid
+  ['brandy 300g 40 sugar 1700', 'Brandy, 300 g (? ml), 40%, sugar must be from 0 to 1600 g/L, not 1700'],
+  ['campari 30 25 acid -5', 'Campari, 30 ml, 25%, acid must be from 0 to 1600 g/L, not -5'],
+  ['brandy 40% sugar 0 300g', 'Brandy, 300 g (316.5 ml), 40%, sugar 0 g/L'],
+  ['campari 30 sugar 250 5 acid', 'Campari, 30 ml, ABV unknown, sugar 250 g/L, acid 5 g/L'],
+  ['campari sugar 30 25', 'Campari sugar, 30 ml, 25%'],
   ['30 ml brown sugar', 'Brown sugar, 30 ml, ABV unknown'],
   ['citric acid 5', 'Citric acid, 5 ml, ABV unknown'],
   ['sugar 5', 'Sugar, 5 g, adds 3.1 ml'],
   ['sugar 5ml', 'Sugar, 5 ml, ABV unknown'],
+  ['brandy 1,500g 40 sugar 0', 'Brandy, 1.500 g (1.6 ml), 40%, sugar 0 g/L'],
   // Typical values need the whole name
   ['Lime  Juice 20', 'Lime Juice, 20 ml, 0%, sugar 17 g/L (typical), acid 46 g/L (typical)'],
   ['2:1 syrup 10', '2:1 syrup, 10 ml, 0%, sugar 885 g/L (typical)'],

@@ -7,9 +7,11 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
   canUseTypical,
+  describeEntry,
   describeIssues,
   describeSolutes,
   describeTypical,
+  describeWeighedMl,
   drinkReducer,
   emptyDrink,
   FIELD_MAX,
@@ -21,7 +23,7 @@ import {
   type NumberField,
   type Row,
 } from './drink.ts'
-import { describeAddedMl, describeEntry, isDrySugar, isSugar, parseEntry, type Entry, type Unit } from './entry.ts'
+import { describeAddedMl, isDrySugar, parseEntry, type Entry, type Unit } from './entry.ts'
 import { Guide } from './guide.tsx'
 
 const negroni = ['Gin 30 43.1', 'Campari 30 25', 'Sweet vermouth 30 15', 'Melted ice 25']
@@ -141,7 +143,7 @@ export function Calculator() {
               </Button>
             </div>
             <p id="entry-preview" className="mt-2 min-h-6 text-muted-foreground">
-              {entry ? describeEntry(entry) : 'Name, ml, ABV %. For dry sugar: sugar 100g'}
+              {entry ? describeEntry(entry) : 'Name, ml, ABV %. Or weigh: gin 60g 43'}
             </p>
           </form>
 
@@ -333,6 +335,7 @@ function LiquidRow({
   const errorId = `error-${row.id}`
   const label = row.name || 'unnamed liquid'
   const typical = describeTypical(row)
+  const summary = [describeWeighedMl(row), describeSolutes(row)].filter(Boolean).join(' · ')
 
   useEffect(() => {
     if (!isOpen) return
@@ -404,10 +407,10 @@ function LiquidRow({
               type="button"
               className="min-h-7 rounded-md px-2.5 pb-1 text-left text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-expanded:text-foreground"
               aria-expanded={isOpen}
-              aria-label={`${label}: ${[describeSolutes(row), typical].filter(Boolean).join(', ')}. Change`}
+              aria-label={`${label}: ${[summary, typical].filter(Boolean).join(', ')}. Change`}
               onClick={onToggle}
             >
-              {describeSolutes(row)}
+              {summary}
               {/* A phone has no room for this, but shows it once open. */}
               {typical && !isOpen && <span className="max-sm:hidden"> · {typical}</span>}
             </button>
@@ -419,24 +422,15 @@ function LiquidRow({
             aria-label={`${label}, ${row.unit}`}
             className={`${numberField('amount').className} w-20 pr-6.5 pl-0.5 sm:w-24`}
           />
-          {isSugar(row.name) || row.unit === 'g' ? (
-            // A phone's number keypad has no letters to type a unit with.
-            <button
-              type="button"
-              className="absolute inset-y-0 right-0 w-6.5 rounded-r-md text-sm underline decoration-dotted underline-offset-4 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
-              aria-label={`${label} is in ${row.unit}. Change to ${otherUnit}`}
-              onClick={() => onSetUnit(otherUnit)}
-            >
-              {row.unit}
-            </button>
-          ) : (
-            <span
-              aria-hidden
-              className="pointer-events-none absolute inset-y-0 right-0 flex w-6.5 items-center justify-center text-sm text-muted-foreground"
-            >
-              ml
-            </span>
-          )}
+          {/* A phone's number keypad has no letters to type a unit with. */}
+          <button
+            type="button"
+            className="absolute inset-y-0 right-0 w-6.5 rounded-r-md text-sm underline decoration-dotted underline-offset-4 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+            aria-label={`${label} is in ${row.unit}. Change to ${otherUnit}`}
+            onClick={() => onSetUnit(otherUnit)}
+          >
+            {row.unit}
+          </button>
         </div>
         {isDry ? (
           <span className="w-15 sm:w-18" />

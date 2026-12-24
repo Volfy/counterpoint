@@ -5,7 +5,6 @@ import { typicalFor } from './typical.ts'
 export type Entry = {
   name: string
   amount: string
-  /** Only sugar can be worked out from g so far. */
   unit: Unit
   abv: string
   /** True while the ABV is an automatic 0% that nobody has confirmed. */
@@ -24,7 +23,7 @@ export type Entry = {
 
 export type Unit = 'ml' | 'g'
 
-type Solute = 'sugar' | 'acid'
+export type Solute = 'sugar' | 'acid'
 
 type Value = { unit: Unit | '%' | null; text: string }
 
@@ -46,7 +45,7 @@ const SUGAR_KINDS = new Set(
  * needs its %, so "5 ml Absinth 66" keeps 66 in the name too.
  *
  * Sugar and acid in g/L can follow, as in "campari 30 25 sugar 250" or
- * "campari 30 25 250 sugar".
+ * "campari 30 25 250 sugar". The ABV can also come after them.
  * Returns null when there is nothing to add.
  */
 export function parseEntry(line: string): Entry | null {
@@ -57,7 +56,7 @@ export function parseEntry(line: string): Entry | null {
     .split(/\s+/)
   if (allWords[0] === '') return null
 
-  const { words, solutes, unfinished } = readSolutes(allWords)
+  const { words, solutes, unfinished } = readSolutes(withLateValueMoved(allWords))
   const { nameWords, amount, abv } = readAmountFirst(words) ?? readAmountLast(words)
   const name = nameWords.join(' ').replace(/,+$/, '') || line.trim()
   const abvIsDefault = abv === null && isAlcoholFree(name)
@@ -121,6 +120,31 @@ export function inGrams(text: string) {
 function readUnit(amount: Value | null, name: string): Unit {
   if (amount?.unit === 'ml' || amount?.unit === 'g') return amount.unit
   return isPlainSugar(name) ? 'g' : 'ml'
+}
+
+/**
+ * Puts an ABV or amount typed after or between the sugar and acid back before them,
+ * so "brandy 300g sugar 0 40 acid 0" reads as "brandy 300g 40% sugar 0 acid 0".
+ */
+function withLateValueMoved(allWords: string[]) {
+  let { rest: words } = takeSolutePairs(allWords)
+  // In "brandy 300g sugar 0 40% acid" the number for acid is still to come.
+  if (words.length > 1 && readSolute(words.at(-1)!)) words = words.slice(0, -1)
+  const last = readValue(words.at(-1)!)
+  if (!last) return allWords
+
+  const { pairs, rest } = takeSolutePairs(words.slice(0, -1))
+  if (pairs.length === 0) return allWords
+  const { amount, abv } = readAmountFirst(rest) ?? readAmountLast(rest)
+  const isAbv = amount !== null && abv === null && !hasAmountUnit(last)
+  const isAmount = amount === null && hasAmountUnit(last)
+  if (!isAbv && !isAmount) return allWords
+  return [
+    ...rest,
+    isAbv ? `${last.text}%` : words.at(-1)!,
+    ...words.slice(rest.length, -1),
+    ...allWords.slice(words.length),
+  ]
 }
 
 /**
@@ -262,32 +286,10 @@ export function isAlcoholFree(name: string) {
   return NO_ALCOHOL.has(name.toLowerCase().split(' ').at(-1)!)
 }
 
-/** Says how a line was read, such as "Gin, 30 ml, 43.1%". */
-export function describeEntry(entry: Entry) {
-  const { name, amount, unit, abv } = entry
-  const amountText = amount === '' ? 'no amount' : `${amount} ${unit}`
-  if (isDrySugar(entry)) {
-    const addedMl = describeAddedMl(Number(amount))
-    return [
-      name,
-      amountText,
-      amount !== '' && addedMl,
-      entry.ignored && `ignoring ${entry.ignored}`,
-    ]
-      .filter(Boolean)
-      .join(', ')
-  }
-  return [
-    name,
-    unit === 'g' ? `${amountText} (${ONLY_SUGAR_IN_G})` : amountText,
-    abv === '' ? 'ABV unknown' : `${abv}%`,
-    ...describeSolute('sugar', entry.sugar, entry.sugarIsTypical),
-    ...describeSolute('acid', entry.acid, entry.acidIsTypical),
-    ...(entry.unfinished ? [`${entry.unfinished} ?`] : []),
-  ].join(', ')
+/** An amount, or sugar or acid, left in a name because the line could not be read, such as "300g". */
+export function findValueInName(name: string) {
+  return name.match(/(?:^|\s)(-?[\d.,]*\d(?:ml|g)|(?:sugar|acid) [\d.,]*\d(?:g\/l)?)(?=[\s,]|$)/i)?.[1] ?? null
 }
-
-export const ONLY_SUGAR_IN_G = 'only sugar can be in g for now'
 
 export function isDrySugar({ name, unit }: Pick<Entry, 'name' | 'unit'>) {
   return unit === 'g' && isSugar(name)
@@ -296,12 +298,9 @@ export function isDrySugar({ name, unit }: Pick<Entry, 'name' | 'unit'>) {
 /** Says what dissolved sugar does to the volume, such as "adds 62 ml". */
 export function describeAddedMl(sugarG: number) {
   const ml = dissolvedSugarMl(sugarG)
-  return ml !== null && ml >= 0 && ml < Infinity ? `adds ${Number(ml.toFixed(1))} ml` : null
+  return ml !== null && ml >= 0 && ml < Infinity ? `adds ${formatMl(ml)}` : null
 }
 
-/** Leaves out what is blank, and an automatic 0, which is not worth reading. */
-function describeSolute(label: Solute, value: string, isTypical: boolean) {
-  if (value === '' || (isTypical && value === '0')) return []
-  if (/[g%]$/.test(value)) return [`${label} must be in g/L, not ${value}`]
-  return [`${label} ${value} g/L${isTypical ? ' (typical)' : ''}`]
+export function formatMl(ml: number) {
+  return `${Number(ml.toFixed(1))} ml`
 }
