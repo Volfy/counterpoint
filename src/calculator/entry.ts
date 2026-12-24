@@ -45,7 +45,7 @@ const SUGAR_KINDS = new Set(
  * needs its %, so "5 ml Absinth 66" keeps 66 in the name too.
  *
  * Sugar and acid in g/L can follow, as in "campari 30 25 sugar 250" or
- * "campari 30 25 250 sugar".
+ * "campari 30 25 250 sugar". The ABV can also come after them.
  * Returns null when there is nothing to add.
  */
 export function parseEntry(line: string): Entry | null {
@@ -56,7 +56,7 @@ export function parseEntry(line: string): Entry | null {
     .split(/\s+/)
   if (allWords[0] === '') return null
 
-  const { words, solutes, unfinished } = readSolutes(allWords)
+  const { words, solutes, unfinished } = readSolutes(withLateValueMoved(allWords))
   const { nameWords, amount, abv } = readAmountFirst(words) ?? readAmountLast(words)
   const name = nameWords.join(' ').replace(/,+$/, '') || line.trim()
   const abvIsDefault = abv === null && isAlcoholFree(name)
@@ -120,6 +120,23 @@ export function inGrams(text: string) {
 function readUnit(amount: Value | null, name: string): Unit {
   if (amount?.unit === 'ml' || amount?.unit === 'g') return amount.unit
   return isPlainSugar(name) ? 'g' : 'ml'
+}
+
+/**
+ * Puts an ABV or amount typed after the sugar or acid back before it, so
+ * "brandy 300g sugar 0 40" reads as "brandy 300g 40% sugar 0".
+ */
+function withLateValueMoved(words: string[]) {
+  const last = readValue(words.at(-1)!)
+  if (!last || readSolutePair(words.at(-2) ?? '', words.at(-1)!)) return words
+
+  const { pairs, rest } = takeSolutePairs(words.slice(0, -1))
+  if (pairs.length === 0) return words
+  const { amount, abv } = readAmountFirst(rest) ?? readAmountLast(rest)
+  const isAbv = amount !== null && abv === null && !hasAmountUnit(last)
+  const isAmount = amount === null && hasAmountUnit(last)
+  if (!isAbv && !isAmount) return words
+  return [...rest, isAbv ? `${last.text}%` : words.at(-1)!, ...words.slice(rest.length, -1)]
 }
 
 /**

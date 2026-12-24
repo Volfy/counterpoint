@@ -255,6 +255,8 @@ test.each([
   ['gin 30', 'No sugar or acid'],
   ['campari 30', 'Add sugar, acid'],
   ['campari 30 sugar 250', 'Sugar 250 · Acid ?'],
+  ['brandy 30g 40', 'Needs sugar'],
+  ['brandy 30g 40 acid 1', 'Needs sugar · Acid 1'],
   ['lemon juice 30', 'Sugar 25 · Acid 48'],
 ])('the list sums up "%s" as "%s"', (line, summary) => {
   expect(describeSolutes({ ...parseEntry(line)!, id: 1 })).toBe(summary)
@@ -343,7 +345,7 @@ describe('a weighed liquid', () => {
     [
       ['gentian 1.2g', 'campari 30 25'],
       [
-        'ABV and sugar missing for Gentian, needed to turn g into ml',
+        'ABV and sugar missing for Gentian, needed to turn g into ml. Only liquids and sugar can be weighed so far',
         'Sugar missing for Campari',
         'Acid missing for Gentian, Campari',
       ],
@@ -355,10 +357,14 @@ describe('a weighed liquid', () => {
     expect(describeIssues(lines.map(row))).toEqual(issues)
   })
 
+  test('counts its acid when known', () => {
+    expect(mixOf('lemon juice 500g').volumeMl).toBeCloseTo(487, 0)
+  })
+
   test('cannot hold more alcohol and sugar than fits', () => {
     const { ingredient, errors } = readRow(row('spirit 100g 95 sugar 250'))
     expect(ingredient).toMatchObject({ volumeMl: null })
-    expect(errors.sugar).toBe('No liquid can have this much alcohol and sugar at once')
+    expect(errors.sugar).toBe('No liquid can have this much alcohol, sugar and acid at once')
   })
 
   test.each([

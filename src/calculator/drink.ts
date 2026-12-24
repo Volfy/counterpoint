@@ -176,6 +176,8 @@ const UNITS = { amount: '', abv: '', sugar: ' g/L', acid: ' g/L' }
 const LABELS = { amount: 'Amount', abv: 'ABV', sugar: 'Sugar', acid: 'Acid' }
 const NUMBER_FIELDS: NumberField[] = ['amount', 'abv', 'sugar', 'acid']
 
+const TOO_MUCH_AT_ONCE = 'No liquid can have this much alcohol, sugar and acid at once'
+
 /**
  * Reads a row's values. Anything missing or impossible is unknown, not left out.
  * `amount` is in the row's own unit.
@@ -208,16 +210,20 @@ export function readRow(row: Entry) {
     acidGPerL: read('acid'),
   }
   if (row.unit === 'g') {
-    const { abvPercent, sugarGPerL } = liquid
+    const { abvPercent, sugarGPerL, acidGPerL } = liquid
     liquid.volumeMl = amount === 0 ? 0 : null
     if (abvPercent !== null && sugarGPerL !== null) {
-      const density = densityOf(abvPercent, sugarGPerL)
-      if (density === null) errors.sugar = 'No liquid can have this much alcohol and sugar at once'
+      // Unknown acid counts as none here, as it is rarely enough to change the ml much.
+      const density = densityOf(abvPercent, sugarGPerL, acidGPerL ?? 0)
+      if (density === null) errors.sugar = TOO_MUCH_AT_ONCE
       else if (amount !== null) liquid.volumeMl = amount / density
     }
   }
   return { ingredient: liquid, amount, errors }
 }
+
+/** Said when neither ABV nor sugar is known, as it may be something like basil. */
+const LIQUIDS_ONLY = 'Only liquids and sugar can be weighed so far'
 
 /** What has to be filled in before the weight of a liquid can be turned into ml. */
 function missingForMl(row: Entry) {
@@ -242,7 +248,7 @@ function describeIssue(row: Row) {
   const forMl = missingForMl(row)
   if (forMl.length > 0) {
     const fields = joinWithAnd(forMl.map(inSentence))
-    return `${fields[0].toUpperCase()}${fields.slice(1)} missing for ${nameOf(row)}, needed to turn g into ml`
+    return `${fields[0].toUpperCase()}${fields.slice(1)} missing for ${nameOf(row)}, needed to turn g into ml${forMl.length > 1 ? `. ${LIQUIDS_ONLY}` : ''}`
   }
 
   const missing = [
@@ -288,7 +294,11 @@ export function describeWeighedMl(row: Entry) {
 }
 
 /** A short line for the list, such as "Sugar 25 · Acid 48". */
-export function describeSolutes({ sugar, acid }: Row) {
+export function describeSolutes(row: Row) {
+  const { sugar, acid } = row
+  if (missingForMl(row).includes('sugar')) {
+    return acid.trim() === '' ? 'Needs sugar' : `Needs sugar · Acid ${acid.trim()}`
+  }
   if (sugar.trim() === '' && acid.trim() === '') return 'Add sugar, acid'
   if (sugar.trim() === '0' && acid.trim() === '0') return 'No sugar or acid'
   return `Sugar ${sugar.trim() || '?'} · Acid ${acid.trim() || '?'}`
@@ -316,8 +326,7 @@ export function describeEntry(entry: Entry) {
       .filter(Boolean)
       .join(', ')
   }
-  const forMl = missingForMl(entry)
-  const ml = forMl.length > 0 ? `ml needs ${joinWithAnd(forMl.map(inSentence))}` : describeWeighedMl(entry)
+  const ml = describeMlOrProblem(entry)
   return [
     name,
     ml ? `${amountText} (${ml})` : amountText,
@@ -326,6 +335,18 @@ export function describeEntry(entry: Entry) {
     ...describeSolute('acid', entry.acid, entry.acidIsTypical),
     ...(entry.unfinished ? [`${entry.unfinished} ?`] : []),
   ].join(', ')
+}
+
+/** The ml of a weighed liquid, or why it is not known. */
+function describeMlOrProblem(entry: Entry) {
+  const forMl = missingForMl(entry)
+  if (forMl.length > 0) {
+    return `ml needs ${joinWithAnd(forMl.map(inSentence))}${forMl.length > 1 ? ', liquids only' : ''}`
+  }
+  const { errors } = readRow(entry)
+  if (entry.unit === 'g' && errors.abv) return errors.abv
+  if (errors.sugar === TOO_MUCH_AT_ONCE) return 'too much alcohol, sugar and acid for one liquid'
+  return describeWeighedMl(entry)
 }
 
 /** Leaves out what is blank, and an automatic 0, which is not worth reading. */

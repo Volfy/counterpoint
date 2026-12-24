@@ -65,7 +65,7 @@ export function Guide() {
             <li>
               Both the ABV and the sugar are needed, even if they are 0, as in{' '}
               <b>brandy 300g 40 sugar 0</b>. Without them the volume and strength are unknown. Acid
-              is not needed.
+              is not needed, but counts if you give it.
             </li>
             <li>
               The liquids with typical values below already have their sugar, and most have their
@@ -75,8 +75,8 @@ export function Guide() {
               This is for liquids. Honey, powders, leaves and spices cannot be weighed yet.
             </li>
             <li>
-              It assumes 20 °C and leaves out the small weight of acid. The effect of sugar was
-              measured in water, so strong, sweet liqueurs are less certain.
+              It assumes 20 °C, and that all acid takes up as much space as citric acid. The effect
+              of sugar was measured in water, so strong, sweet liqueurs are less certain.
             </li>
           </ul>
           <p>
@@ -86,7 +86,11 @@ export function Guide() {
             <Source href="https://www.oiv.int/public/medias/2491/oiv-ma-as312-02.pdf">
               OIV’s table
             </Source>{' '}
-            up to 31% ABV.
+            up to 31% ABV. That of citric acid is from{' '}
+            <Source href="https://www.engineeringtoolbox.com/density-aqueous-solution-formic-lactic-oxalic-acetic-citric-acid-concentration-d_1953.html">
+              Engineering ToolBox
+            </Source>
+            .
           </p>
         </GuideSection>
 
@@ -99,6 +103,9 @@ export function Guide() {
             <li>
               The number can come first if the ABV is there too, as in{' '}
               <b>campari 30 25 250 sugar</b>. Otherwise add g/L, as in <b>campari 30 250 g/L sugar</b>.
+            </li>
+            <li>
+              An ABV can also come last, as in <b>brandy 300g sugar 0 40</b>.
             </li>
             <li>
               Without an amount, add the unit, as in <b>campari sugar 250 g/L</b>. Otherwise it is

@@ -45,17 +45,18 @@ Type a name, an amount in ml and an ABV, then press Enter. Only the name is need
 ### Weighing a liquid
 
 - Add `g` or `kg` to the amount, as in `gin 60g 43`. The ml is worked out from the ABV and sugar, and shown under the name. Plain numbers are still ml.
-- Both the ABV and the sugar are needed, even if they are 0, as in `brandy 300g 40 sugar 0`. Without them the volume and strength are unknown. Acid is not needed.
+- Both the ABV and the sugar are needed, even if they are 0, as in `brandy 300g 40 sugar 0`. Without them the volume and strength are unknown. Acid is not needed, but counts if you give it.
 - The liquids with typical values below already have their sugar, and most have their ABV.
 - This is for liquids. Honey, powders, leaves and spices cannot be weighed yet.
-- It assumes 20 °C and leaves out the small weight of acid. The effect of sugar was measured in water, so strong, sweet liqueurs are less certain.
+- It assumes 20 °C, and that all acid takes up as much space as citric acid. The effect of sugar was measured in water, so strong, sweet liqueurs are less certain.
 
-The weight of alcohol and water is from Lange's Handbook of Chemistry, as given on [Wikipedia](https://en.wikipedia.org/wiki/Ethanol_(data_page)), and checked against the [OIV's table](https://www.oiv.int/public/medias/2491/oiv-ma-as312-02.pdf) up to 31% ABV.
+The weight of alcohol and water is from Lange's Handbook of Chemistry, as given on [Wikipedia](https://en.wikipedia.org/wiki/Ethanol_(data_page)), and checked against the [OIV's table](https://www.oiv.int/public/medias/2491/oiv-ma-as312-02.pdf) up to 31% ABV. That of citric acid is from [Engineering ToolBox](https://www.engineeringtoolbox.com/density-aqueous-solution-formic-lactic-oxalic-acetic-citric-acid-concentration-d_1953.html).
 
 ### Sugar and acid
 
 - After the amount, type `sugar` or `acid` and a number in g/L. If a label says g per 100 ml, multiply by 10.
 - The number can come first if the ABV is there too, as in `campari 30 25 250 sugar`. Otherwise add g/L, as in `campari 30 250 g/L sugar`.
+- An ABV can also come last, as in `brandy 300g sugar 0 40`.
 - Without an amount, add the unit, as in `campari sugar 250 g/L`. Otherwise it is read as 250 ml of "Campari sugar".
 - Or click the small line under a name to open the boxes. They close when you press Enter or click elsewhere.
 - The liquids below fill in typical values by themselves. The whole name has to match, so tonic water and sloe gin stay blank. They are marked as typical, on a phone once you open the boxes.

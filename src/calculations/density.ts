@@ -12,19 +12,24 @@ const DENSITIES = [
   0.9982, 0.9911, 0.9848, 0.979, 0.9736, 0.9681, 0.9622, 0.9556, 0.948, 0.9396, 0.9302, 0.92,
   0.9092, 0.8977, 0.8856, 0.8728, 0.8593, 0.8449, 0.8292, 0.8114, 0.7893,
 ]
+/**
+ * How much 1 g of dissolved acid adds to the volume. Engineering ToolBox's table for
+ * citric acid in water at 20 °C gives 0.595 ml at 5% and 0.600 ml at 30%.
+ */
+const ACID_ML_PER_G = 0.6
 const STEP = 100 / (DENSITIES.length - 1)
 
 /**
- * Grams in 1 ml of a liquid, or `null` when no liquid can hold this much alcohol and
- * sugar at once. The sugar takes up part of the volume, and the rest is alcohol and
- * water. Acid is left out: it is too little to matter.
+ * Grams in 1 ml of a liquid, or `null` when no liquid can hold this much alcohol,
+ * sugar and acid at once. Sugar and acid take up part of the volume, and the rest is
+ * alcohol and water.
  */
-export function densityOf(abvPercent: number, sugarGPerL: number) {
-  const sugarGPerMl = sugarGPerL / 1000
-  const shareWithoutSugar = 1 - sugarGPerMl * SUGAR_ML_PER_G
-  const abvWithoutSugar = abvPercent / shareWithoutSugar
-  if (!(shareWithoutSugar > 0 && abvWithoutSugar >= 0 && abvWithoutSugar <= 100)) return null
-  return shareWithoutSugar * alcoholAndWater(abvWithoutSugar) + sugarGPerMl
+export function densityOf(abvPercent: number, sugarGPerL: number, acidGPerL: number) {
+  const dissolvedMl = (sugarGPerL * SUGAR_ML_PER_G + acidGPerL * ACID_ML_PER_G) / 1000
+  const rest = 1 - dissolvedMl
+  const abvOfRest = abvPercent / rest
+  if (!(rest > 0 && abvOfRest >= 0 && abvOfRest <= 100)) return null
+  return rest * alcoholAndWater(abvOfRest) + (sugarGPerL + acidGPerL) / 1000
 }
 
 function alcoholAndWater(abvPercent: number) {
