@@ -2,8 +2,13 @@ import { renderToString } from 'react-dom/server'
 import { expect, test } from 'vitest'
 import App from './App.tsx'
 
-test('the page shows the example drink and its calculated strength', () => {
-  const html = renderToString(<App />)
-  expect(html).toContain('Negroni</h1>')
-  expect(html).toContain('21.7%')
+const examples = renderToString(<App />).split('<article>').slice(1)
+
+test.each([
+  ['Negroni', '21.7%'],
+  ['Negroni with absinthe', 'Unknown'],
+  ['Lemonade', '0.0%'],
+])('the %s example shows a strength of %s', (name, strength) => {
+  const example = examples.find((html) => html.includes(`${name}</h2>`))
+  expect(example).toMatch(new RegExp(`Estimated strength</dt><dd[^>]*>${strength}</dd>`))
 })
