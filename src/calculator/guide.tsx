@@ -105,7 +105,11 @@ export function Guide() {
               <b>campari 30 25 250 sugar</b>. Otherwise add g/L, as in <b>campari 30 250 g/L sugar</b>.
             </li>
             <li>
-              An ABV can also come last, as in <b>brandy 300g sugar 0 40</b>.
+              An ABV can also come after them, as in <b>brandy 300g sugar 0 40</b>.
+            </li>
+            <li>
+              If something like <b>300g</b> ends up in the name, the line under the box points it out
+              before you add it.
             </li>
             <li>
               Without an amount, add the unit, as in <b>campari sugar 250 g/L</b>. Otherwise it is

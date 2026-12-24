@@ -367,6 +367,11 @@ describe('a weighed liquid', () => {
     expect(errors.sugar).toBe('No liquid can have this much alcohol, sugar and acid at once')
   })
 
+  test('says which of sugar and acid to check when they are too high', () => {
+    expect(describeIssues([row('spirit 100g 95 sugar 0 acid 250')])).toEqual(['Check the acid of Spirit'])
+    expect(describeIssues([row('spirit 100g 95 sugar 250 acid 0')])).toEqual(['Check the sugar of Spirit'])
+  })
+
   test.each([
     ['brandy 300g 40 sugar 0', '316.5 ml'],
     ['brandy 300g 40', '? ml'],

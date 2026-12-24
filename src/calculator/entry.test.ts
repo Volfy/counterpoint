@@ -109,6 +109,19 @@ test.each([
   ['brandy 300g sugar 0 40', 'Brandy, 300 g (316.5 ml), 40%, sugar 0 g/L'],
   ['300g brandy sugar 0 40', 'Brandy, 300 g (316.5 ml), 40%, sugar 0 g/L'],
   ['campari 30 sugar 250 acid 1 25%', 'Campari, 30 ml, 25%, sugar 250 g/L, acid 1 g/L'],
+  ['brandy 300g sugar 0 40% acid 0', 'Brandy, 300 g (316.5 ml), 40%, sugar 0 g/L, acid 0 g/L'],
+  ['brandy 300g sugar 0 40 acid 0', 'Brandy, 300 g (316.5 ml), 40%, sugar 0 g/L, acid 0 g/L'],
+  ['brandy 300g sugar 0 40% acid', 'Brandy, 300 g (316.5 ml), 40%, sugar 0 g/L, acid ?'],
+  ['brandy 40% sugar 0 300g acid 0', 'Brandy, 300 g (316.5 ml), 40%, sugar 0 g/L, acid 0 g/L'],
+  // Anything else that looks like a value but ends up in the name is pointed out
+  [
+    'brandy sugar 0 300g 40',
+    'Brandy sugar 0, 300 g (ml needs sugar), 40%, with “sugar 0” read as part of the name',
+  ],
+  ['brandy 300g old 30 40', 'Brandy 300g old, 30 ml, 40%, with “300g” read as part of the name'],
+  // Impossible sugar and acid
+  ['brandy 300g 40 sugar 1700', 'Brandy, 300 g (? ml), 40%, sugar must be from 0 to 1600 g/L, not 1700'],
+  ['campari 30 25 acid -5', 'Campari, 30 ml, 25%, acid must be from 0 to 1600 g/L, not -5'],
   ['brandy 40% sugar 0 300g', 'Brandy, 300 g (316.5 ml), 40%, sugar 0 g/L'],
   ['campari 30 sugar 250 5 acid', 'Campari, 30 ml, ABV unknown, sugar 250 g/L, acid 5 g/L'],
   ['campari sugar 30 25', 'Campari sugar, 30 ml, 25%'],

@@ -123,20 +123,28 @@ function readUnit(amount: Value | null, name: string): Unit {
 }
 
 /**
- * Puts an ABV or amount typed after the sugar or acid back before it, so
- * "brandy 300g sugar 0 40" reads as "brandy 300g 40% sugar 0".
+ * Puts an ABV or amount typed after or between the sugar and acid back before them,
+ * so "brandy 300g sugar 0 40 acid 0" reads as "brandy 300g 40% sugar 0 acid 0".
  */
-function withLateValueMoved(words: string[]) {
+function withLateValueMoved(allWords: string[]) {
+  let { rest: words } = takeSolutePairs(allWords)
+  // In "brandy 300g sugar 0 40% acid" the number for acid is still to come.
+  if (words.length > 1 && readSolute(words.at(-1)!)) words = words.slice(0, -1)
   const last = readValue(words.at(-1)!)
-  if (!last || readSolutePair(words.at(-2) ?? '', words.at(-1)!)) return words
+  if (!last) return allWords
 
   const { pairs, rest } = takeSolutePairs(words.slice(0, -1))
-  if (pairs.length === 0) return words
+  if (pairs.length === 0) return allWords
   const { amount, abv } = readAmountFirst(rest) ?? readAmountLast(rest)
   const isAbv = amount !== null && abv === null && !hasAmountUnit(last)
   const isAmount = amount === null && hasAmountUnit(last)
-  if (!isAbv && !isAmount) return words
-  return [...rest, isAbv ? `${last.text}%` : words.at(-1)!, ...words.slice(rest.length, -1)]
+  if (!isAbv && !isAmount) return allWords
+  return [
+    ...rest,
+    isAbv ? `${last.text}%` : words.at(-1)!,
+    ...words.slice(rest.length, -1),
+    ...allWords.slice(words.length),
+  ]
 }
 
 /**
@@ -276,6 +284,11 @@ function isPlainSugar(name: string) {
 /** Whether a name is taken to mean 0% when no ABV is given. */
 export function isAlcoholFree(name: string) {
   return NO_ALCOHOL.has(name.toLowerCase().split(' ').at(-1)!)
+}
+
+/** An amount, or sugar or acid, left in a name because the line could not be read, such as "300g". */
+export function findValueInName(name: string) {
+  return name.match(/(?:^|\s)(-?[\d.,]*\d(?:ml|g)|(?:sugar|acid) [\d.,]*\d(?:g\/l)?)(?=[\s,]|$)/i)?.[1] ?? null
 }
 
 export function isDrySugar({ name, unit }: Pick<Entry, 'name' | 'unit'>) {

@@ -2,6 +2,7 @@ import { densityOf } from '@/calculations/density'
 import { MAX_G_PER_L, type DrySugar, type Liquid } from '@/calculations/mix'
 import {
   describeAddedMl,
+  findValueInName,
   formatMl,
   inGrams,
   isAlcoholFree,
@@ -215,7 +216,9 @@ export function readRow(row: Entry) {
     if (abvPercent !== null && sugarGPerL !== null) {
       // Unknown acid counts as none here, as it is rarely enough to change the ml much.
       const density = densityOf(abvPercent, sugarGPerL, acidGPerL ?? 0)
-      if (density === null) errors.sugar = TOO_MUCH_AT_ONCE
+      if (density === null) {
+        errors[(acidGPerL ?? 0) > sugarGPerL ? 'acid' : 'sugar'] = TOO_MUCH_AT_ONCE
+      }
       else if (amount !== null) liquid.volumeMl = amount / density
     }
   }
@@ -327,13 +330,15 @@ export function describeEntry(entry: Entry) {
       .join(', ')
   }
   const ml = describeMlOrProblem(entry)
+  const inName = findValueInName(name)
   return [
     name,
     ml ? `${amountText} (${ml})` : amountText,
     abv === '' ? 'ABV unknown' : `${abv}%`,
-    ...describeSolute('sugar', entry.sugar, entry.sugarIsTypical),
-    ...describeSolute('acid', entry.acid, entry.acidIsTypical),
+    ...describeSolute(entry, 'sugar', entry.sugarIsTypical),
+    ...describeSolute(entry, 'acid', entry.acidIsTypical),
     ...(entry.unfinished ? [`${entry.unfinished} ?`] : []),
+    ...(inName ? [`with “${inName}” read as part of the name`] : []),
   ].join(', ')
 }
 
@@ -345,14 +350,17 @@ function describeMlOrProblem(entry: Entry) {
   }
   const { errors } = readRow(entry)
   if (entry.unit === 'g' && errors.abv) return errors.abv
-  if (errors.sugar === TOO_MUCH_AT_ONCE) return 'too much alcohol, sugar and acid for one liquid'
+  if (Object.values(errors).includes(TOO_MUCH_AT_ONCE)) return 'too much alcohol, sugar and acid for one liquid'
   return describeWeighedMl(entry)
 }
 
 /** Leaves out what is blank, and an automatic 0, which is not worth reading. */
-function describeSolute(label: Solute, value: string, isTypical: boolean) {
+function describeSolute(entry: Entry, label: Solute, isTypical: boolean) {
+  const value = entry[label]
   if (value === '' || (isTypical && value === '0')) return []
   if (/[g%]$/.test(value)) return [`${label} must be in g/L, not ${value}`]
+  const error = readRow(entry).errors[label]
+  if (error && error !== TOO_MUCH_AT_ONCE) return [`${label} must be from 0 to ${FIELD_MAX[label]} g/L, not ${value}`]
   return [`${label} ${value} g/L${isTypical ? ' (typical)' : ''}`]
 }
 

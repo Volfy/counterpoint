@@ -56,7 +56,8 @@ The weight of alcohol and water is from Lange's Handbook of Chemistry, as given 
 
 - After the amount, type `sugar` or `acid` and a number in g/L. If a label says g per 100 ml, multiply by 10.
 - The number can come first if the ABV is there too, as in `campari 30 25 250 sugar`. Otherwise add g/L, as in `campari 30 250 g/L sugar`.
-- An ABV can also come last, as in `brandy 300g sugar 0 40`.
+- An ABV can also come after them, as in `brandy 300g sugar 0 40`.
+- If something like `300g` ends up in the name, the line under the box points it out before you add it.
 - Without an amount, add the unit, as in `campari sugar 250 g/L`. Otherwise it is read as 250 ml of "Campari sugar".
 - Or click the small line under a name to open the boxes. They close when you press Enter or click elsewhere.
 - The liquids below fill in typical values by themselves. The whole name has to match, so tonic water and sloe gin stay blank. They are marked as typical, on a phone once you open the boxes.
