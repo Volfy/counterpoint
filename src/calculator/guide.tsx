@@ -71,7 +71,7 @@ export function Guide() {
             <li>
               If one of these normally has no alcohol but is not at 0%, the list points it out, for
               example after you rename Campari to simple syrup. Your ABV stays unless you press{' '}
-              <b>Use typical</b>.
+              <b>Use typical</b>. <b>Dismiss</b> hides the message until you rename the liquid.
             </li>
           </ul>
           <table className="w-full text-left">

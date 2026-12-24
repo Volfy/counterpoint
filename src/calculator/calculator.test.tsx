@@ -295,6 +295,26 @@ describe('a liquid that normally has no alcohol', () => {
     expect(screen.getAllByRole('button', { name: 'Use typical' })).toHaveLength(1)
   })
 
+  test('can be dismissed, until it is renamed', async () => {
+    await user.keyboard('simple syrup 20 25{Enter}')
+    await user.click(button('Dismiss'))
+    expect(hint()).toBeNull()
+    expect(document.activeElement).toBe(button(/^Simple syrup: /))
+    await user.clear(field('Simple syrup, ABV %'))
+    await user.type(field('Simple syrup, ABV %'), '20{Enter}')
+    expect(hint()).toBeNull()
+
+    // Typical values are still there to use.
+    await user.click(button(/^Simple syrup: /))
+    await user.click(button('Use typical'))
+    expect(field('Simple syrup, ABV %').value).toBe('0')
+    await user.click(undoButton())
+
+    await user.clear(field('Name'))
+    await user.type(field('Name'), 'Lime juice{Enter}')
+    expect(hint()?.textContent).toContain('Lime juice is usually 0% ABV')
+  })
+
   test('is not pointed out at 0%, nor are spirits and other names', async () => {
     await user.keyboard('water 20 0{Enter}gin 30 47{Enter}hard soda 100 5{Enter}')
     expect(hint()).toBeNull()

@@ -281,6 +281,9 @@ function LiquidRow({
   const { errors } = readRow(row)
   const errorText = Object.values(errors).join('. ')
   const sugarRef = useRef<HTMLInputElement>(null)
+  /** The name the 0% remark was dismissed for, so that a new name can bring it back. */
+  const [dismissedName, setDismissedName] = useState<string | null>(null)
+  const showsRemark = suggestTypical && row.name !== dismissedName
   const toggleRef = useRef<HTMLButtonElement>(null)
   const boxesRef = useRef<HTMLDivElement>(null)
   const errorId = `error-${row.id}`
@@ -389,7 +392,7 @@ function LiquidRow({
           </label>
           g/L
           {/* The line below has the same button, so one is enough. */}
-          {canUseTypical(row) && !suggestTypical && (
+          {canUseTypical(row) && !showsRemark && (
             <Button
               variant="ghost"
               className="h-11 px-2 text-sm text-foreground underline underline-offset-4"
@@ -405,7 +408,7 @@ function LiquidRow({
           {row.sugarIsTypical && row.acidIsTypical && <span>· typical</span>}
         </div>
       )}
-      {suggestTypical && (
+      {showsRemark && (
         <p className="flex flex-wrap items-center text-sm">
           {label} is usually 0% ABV.
           <Button
@@ -418,6 +421,16 @@ function LiquidRow({
             }}
           >
             Use typical
+          </Button>
+          <Button
+            variant="ghost"
+            className="h-11 px-2 text-sm text-muted-foreground"
+            onClick={() => {
+              toggleRef.current?.focus()
+              setDismissedName(row.name)
+            }}
+          >
+            Dismiss
           </Button>
         </p>
       )}

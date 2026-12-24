@@ -45,7 +45,7 @@ Type a name, an amount in ml and an ABV, then press Enter. Only the name is need
 - Or click the small line under a name to open the boxes. They close when you press Enter or click elsewhere.
 - The liquids below fill in typical values by themselves. The whole name has to match, so tonic water and sloe gin stay blank.
 - Type over a typical value if you know better. **Use typical**, beside the boxes, brings them back.
-- If one of these normally has no alcohol but is not at 0%, the list points it out, for example after you rename Campari to simple syrup. Your ABV stays unless you press **Use typical**.
+- If one of these normally has no alcohol but is not at 0%, the list points it out, for example after you rename Campari to simple syrup. Your ABV stays unless you press **Use typical**. **Dismiss** hides the message until you rename the liquid.
 
 | Typical values | ABV % | Sugar g/L | Acid g/L |
 | --- | --- | --- | --- |
