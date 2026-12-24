@@ -1,4 +1,5 @@
 import { calculateMix } from '@/calculations/mix'
+import { MixResult } from '@/components/mix-result'
 import { ThemeToggle } from '@/components/theme-toggle'
 
 // Example content until the calculator makes this editable.
@@ -49,30 +50,11 @@ function App() {
             </tbody>
           </table>
 
-          <section aria-label="Estimated result" className="rounded-lg border bg-card p-5">
-            <dl>
-              <dt className="text-sm text-muted-foreground">Strength, about</dt>
-              <dd className="font-mono text-4xl tracking-tight tabular-nums">
-                {formatEstimate(mix.abvPercent, '%')}
-              </dd>
-              <div className="mt-5 flex justify-between border-t pt-3">
-                <dt className="text-muted-foreground">Volume</dt>
-                <dd className="font-mono tabular-nums">{formatEstimate(mix.volumeMl, ' ml')}</dd>
-              </div>
-              <div className="mt-2 flex justify-between">
-                <dt className="text-muted-foreground">Alcohol</dt>
-                <dd className="font-mono tabular-nums">{formatEstimate(mix.alcoholMl, ' ml')}</dd>
-              </div>
-            </dl>
-          </section>
+          <MixResult mix={mix} />
         </div>
       </main>
     </div>
   )
-}
-
-function formatEstimate(value: number | null, unit: string) {
-  return value === null ? 'Unknown' : `${value.toFixed(1)}${unit}`
 }
 
 export default App
