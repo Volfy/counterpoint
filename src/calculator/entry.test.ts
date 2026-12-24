@@ -16,7 +16,15 @@ test.each([
   ['gin 30 ml 43.1 %', 'Gin, 30 ml, 43.1%'],
   ['gin 30ML', 'Gin, 30 ml, ABV unknown'],
   ['gin 40%', 'Gin, no amount, 40%'],
+  ['30ml gin', 'Gin, 30 ml, ABV unknown'],
+  ['30ml gin 40', 'Gin, 30 ml, 40%'],
+  ['30 ml melted ice', 'Melted ice, 30 ml, 0%'],
+  // Commas between the parts
+  ['gin, 30, 43.1', 'Gin, 30 ml, 43.1%'],
+  ['Gin, 30 ml, 43.1%', 'Gin, 30 ml, 43.1%'],
+  ['Sarsaparilla, Indian, 30', 'Sarsaparilla, Indian, 30 ml, ABV unknown'],
   // Numbers in names
+  ['1800 tequila 30 40', '1800 tequila, 30 ml, 40%'],
   ['Absinth 66 5 55', 'Absinth 66, 5 ml, 55%'],
   ['Smirnoff No. 21 30ml', 'Smirnoff No. 21, 30 ml, ABV unknown'],
   ['43', '43, no amount, ABV unknown'],

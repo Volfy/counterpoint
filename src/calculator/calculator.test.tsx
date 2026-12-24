@@ -18,12 +18,15 @@ const undoButton = () => screen.getByRole('button', { name: 'Undo' })
 
 /** The wide panel and the phone strip both exist here, and must agree. */
 function result() {
-  const [strip, panel] = screen.getAllByRole('region', { name: 'Result' }).map((region) => ({
-    values: within(region).getAllByRole('definition').map((value) => value.textContent),
-    note: region.querySelector('p')?.textContent,
-  }))
-  expect(strip).toEqual(panel)
-  return panel
+  const [strip, panel] = screen.getAllByRole('region', { name: 'Result' })
+  const values = (region: HTMLElement) =>
+    within(region).getAllByRole('definition').map((value) => value.textContent)
+  expect(values(strip)).toEqual(values(panel))
+  return {
+    values: values(panel),
+    issues: within(panel).queryAllByRole('listitem').map((item) => item.textContent),
+    stripIssue: strip.querySelector('p')?.textContent,
+  }
 }
 
 test('a Negroni can be entered with the keyboard alone', async () => {
@@ -43,21 +46,31 @@ test('names the liquid that makes the strength unknown', async () => {
   await user.keyboard('gin 30 40{Enter}absinth 66 5ml{Enter}')
   expect(result()).toEqual({
     values: ['Unknown', '35.0 ml', 'Unknown'],
-    note: 'No ABV for Absinth 66.',
+    issues: ['No ABV for Absinth 66'],
+    stripIssue: 'No ABV for Absinth 66',
   })
   await user.type(field('Absinth 66, ABV %'), '55')
-  expect(result().note).toBeUndefined()
+  expect(result().issues).toEqual([])
 })
 
-test('leaves out liquids with a missing or impossible value, and says so', async () => {
-  await user.keyboard('gin 30 40{Enter}rum{Enter}vodka 30 140{Enter}')
+test('a missing amount makes the result unknown, not stronger', async () => {
+  await user.keyboard('gin 60 40{Enter}water 60{Enter}')
+  expect(result().values[0]).toBe('20.0%')
+  await user.clear(field('Water, ml'))
+  expect(result().values).toEqual(['Unknown', 'Unknown', '24.0 ml'])
+  expect(result().issues).toEqual(['No amount for Water'])
+})
+
+test('an impossible value is kept, marked, and makes the result unknown', async () => {
+  await user.keyboard('gin 30 40{Enter}campari 30 250{Enter}rum{Enter}')
   expect(result()).toEqual({
-    values: ['40.0%', '30.0 ml', '12.0 ml'],
-    note: '2 liquids not counted.',
+    values: ['Unknown', 'Unknown', 'Unknown'],
+    issues: ['Check the ABV of Campari', 'No amount or ABV for Rum'],
+    stripIssue: 'Check the ABV of Campari, and 1 more',
   })
-  expect(screen.getByText('No amount, so not counted.')).toBeTruthy()
-  expect(field('Vodka, ABV %').getAttribute('aria-invalid')).toBe('true')
-  expect(field('Vodka, ABV %').value).toBe('140')
+  expect(field('Campari, ABV %').value).toBe('250')
+  expect(field('Campari, ABV %').getAttribute('aria-invalid')).toBe('true')
+  expect(screen.getByText('ABV must be from 0 to 100.')).toBeTruthy()
 })
 
 test('arrow keys nudge amounts and ABVs, and undo together', async () => {
@@ -118,6 +131,22 @@ test('the Redo button works, and is off when there is nothing to redo', async ()
   await user.click(undoButton())
   await user.click(redoButton)
   expect(field('Gin, ml').value).toBe('30')
+})
+
+test('typing carries on in the entry box after filling in a Negroni or clearing', async () => {
+  await user.click(screen.getByRole('button', { name: 'Fill in a Negroni' }))
+  await user.keyboard('rum 5 40{Enter}')
+  expect(field('Rum, ml').value).toBe('5')
+  await user.click(screen.getByRole('button', { name: 'Clear' }))
+  await user.keyboard('gin 30 40{Enter}')
+  expect(result().values[1]).toBe('30.0 ml')
+})
+
+test('typing carries on in the entry box when undo removes the focused row', async () => {
+  await user.keyboard('rum 30 40{Enter}')
+  await user.click(field('Rum, ml'))
+  await user.keyboard('{Meta>}z{/Meta}')
+  expect(document.activeElement).toBe(entryBox())
 })
 
 test('the undo shortcut leaves text in the entry box to the browser', async () => {

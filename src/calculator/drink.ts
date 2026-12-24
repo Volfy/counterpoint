@@ -1,7 +1,9 @@
 import type { Liquid } from '@/calculations/mix'
-import type { Entry } from './entry.ts'
+import { isAlcoholFree, type Entry } from './entry.ts'
 
 export type Row = Entry & { id: number }
+
+export type Field = 'name' | 'volume' | 'abv'
 
 export type Drink = {
   rows: Row[]
@@ -16,9 +18,10 @@ export type Drink = {
 
 export type DrinkAction =
   | { type: 'add'; entries: Entry[] }
-  | { type: 'edit'; id: number; field: keyof Entry; value: string }
+  | { type: 'edit'; id: number; field: Field; value: string }
   | { type: 'finishEditing' }
   | { type: 'remove'; id: number }
+  | { type: 'clear' }
   | { type: 'undo' }
   | { type: 'redo' }
 
@@ -43,14 +46,14 @@ export function drinkReducer(drink: Drink, action: DrinkAction): Drink {
       const editing = `${id} ${field}`
       return {
         ...drink,
-        rows: drink.rows.map((row) => (row.id === id ? { ...row, [field]: value } : row)),
+        rows: drink.rows.map((row) => (row.id === id ? editRow(row, field, value) : row)),
         past: drink.editing === editing ? drink.past : past,
         future: [],
         editing,
       }
     }
     case 'finishEditing':
-      return { ...drink, editing: null }
+      return { ...drink, past: pastWithoutNoChange(drink), editing: null }
     case 'remove':
       return {
         ...drink,
@@ -59,13 +62,16 @@ export function drinkReducer(drink: Drink, action: DrinkAction): Drink {
         future: [],
         editing: null,
       }
+    case 'clear':
+      return { ...drink, rows: [], past, future: [], editing: null }
     case 'undo': {
-      const rows = drink.past.at(-1)
+      const earlier = pastWithoutNoChange(drink)
+      const rows = earlier.at(-1)
       if (!rows) return drink
       return {
         ...drink,
         rows,
-        past: drink.past.slice(0, -1),
+        past: earlier.slice(0, -1),
         future: [drink.rows, ...drink.future],
         editing: null,
       }
@@ -77,29 +83,58 @@ export function drinkReducer(drink: Drink, action: DrinkAction): Drink {
   }
 }
 
-export type Problem = { field: 'volume' | 'abv'; message: string }
-
-/** Turns a row into a liquid to count, or explains why it is left out. */
-export function readRow(row: Row): { liquid: Liquid } | { problem: Problem } {
-  const volumeMl = parseNumber(row.volume)
-  const abvPercent = parseNumber(row.abv)
-
-  if (abvPercent !== null && !(abvPercent >= 0 && abvPercent <= 100)) {
-    return { problem: { field: 'abv', message: 'ABV must be a number from 0 to 100' } }
-  }
-  if (volumeMl === null) {
-    return { problem: { field: 'volume', message: 'No amount' } }
-  }
-  if (!(volumeMl >= 0)) {
-    return { problem: { field: 'volume', message: 'Amount must be a number, 0 or more' } }
-  }
-  return { liquid: { volumeMl, abvPercent } }
+/** Changing a value and then changing it back should not need an undo. */
+function pastWithoutNoChange({ rows, past, editing }: Drink) {
+  const unchanged = editing !== null && JSON.stringify(rows) === JSON.stringify(past.at(-1))
+  return unchanged ? past.slice(0, -1) : past
 }
 
-/** Raises or lowers a typed value. Leaves text that is not a number alone. */
+function editRow(row: Row, field: Field, value: string): Row {
+  if (field === 'abv') return { ...row, abv: value, abvIsDefault: false }
+  // Renaming "Water" to "Vodka" must not leave an automatic 0% behind.
+  if (field === 'name' && row.abvIsDefault) {
+    return { ...row, name: value, abv: isAlcoholFree(value) ? '0' : '' }
+  }
+  return { ...row, [field]: value }
+}
+
+/** Reads a row's values. Anything missing or impossible is unknown, not left out. */
+export function readRow(row: Row) {
+  const volume = parseNumber(row.volume)
+  const abv = parseNumber(row.abv)
+  const volumeError = volume !== null && !(volume >= 0) ? 'Amount must be 0 or more' : null
+  const abvError = abv !== null && !(abv >= 0 && abv <= 100) ? 'ABV must be from 0 to 100' : null
+
+  const liquid: Liquid = {
+    volumeMl: volumeError ? null : volume,
+    abvPercent: abvError ? null : abv,
+  }
+  return { liquid, volumeError, abvError }
+}
+
+/** Says what is needed from a row before the result can be known, if anything. */
+export function describeIssue(row: Row) {
+  const { liquid, volumeError, abvError } = readRow(row)
+  const name = row.name.trim() || 'unnamed liquid'
+
+  const wrong = [volumeError && 'amount', abvError && 'ABV'].filter(Boolean)
+  if (wrong.length > 0) return `Check the ${wrong.join(' and ')} of ${name}`
+
+  const missing = [
+    liquid.volumeMl === null && 'amount',
+    liquid.abvPercent === null && liquid.volumeMl !== 0 && 'ABV',
+  ].filter(Boolean)
+  return missing.length > 0 ? `No ${missing.join(' or ')} for ${name}` : null
+}
+
+/**
+ * Raises or lowers a typed value. Leaves text that is not a number alone, and
+ * never lowers a blank, which would turn unknown into 0.
+ */
 export function nudge(text: string, change: number, max = Infinity) {
-  const value = parseNumber(text) ?? 0
-  if (Number.isNaN(value)) return text
+  const current = parseNumber(text)
+  if (Number.isNaN(current) || (current === null && change < 0)) return text
+  const value = current ?? 0
   return String(Number(Math.min(max, Math.max(0, value + change)).toFixed(2)))
 }
 

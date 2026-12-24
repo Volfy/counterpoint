@@ -27,13 +27,14 @@ Type a name, an amount in ml and an ABV, then press Enter. Only the name is need
 | `campari 30` | Campari, 30 ml, ABV unknown |
 | `fernet` | Fernet, no amount, ABV unknown |
 | `rum 40% 60ml` | Rum, 60 ml, 40% |
+| `30 ml gin 40%` | Gin, 30 ml, 40% |
 | `Absinth 66 5ml` | Absinth 66, 5 ml, ABV unknown |
 | `melted ice 25` | Melted ice, 25 ml, 0% |
 
-- With two numbers, the first is ml and the second is ABV. Add `ml` or `%` to use another order.
+- With two numbers, the first is ml and the second is ABV. Add `ml` or `%` to use another order, or to put the amount first.
 - If the name ends in a number, add `ml` to the amount.
 - Names ending in water, ice, juice, syrup or soda start at 0% if the ABV is left out. It can be changed.
-- Decimal points and decimal commas both work.
+- Decimal points and decimal commas both work. So do commas between the parts.
 
 ### Changing it
 
@@ -47,10 +48,13 @@ Type a name, an amount in ml and an ABV, then press Enter. Only the name is need
 
 Undo and Redo are also buttons under the list. Changes made to one value in one go undo together. Once you make a new change, there is nothing to redo.
 
+**Clear** empties the list for a new drink. Undo brings it back.
+
 ### Unknown and missing values
 
-- A blank ABV means unknown, not 0%. It makes the strength of the whole drink unknown.
-- A liquid with no amount, or with an impossible value, stays in the list but is not counted.
+- A blank amount or ABV means unknown, not 0. It makes the result unknown, and the result says which liquid to look at.
+- Type 0 for the ABV if there is no alcohol.
+- An impossible value, such as 250%, also counts as unknown.
 - Volumes are simply added. Real alcohol and water shrink slightly when mixed, which barely matters in cocktails.
 
 Nothing is saved yet. Reloading clears the drink.

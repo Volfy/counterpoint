@@ -1,8 +1,12 @@
 import type { Mix } from '@/calculations/mix'
 
-type MixResultProps = { mix: Mix; note?: string }
+type MixResultProps = {
+  mix: Mix
+  /** What stops the result from being known. */
+  issues?: string[]
+}
 
-export function MixResult({ mix, note }: MixResultProps) {
+export function MixResult({ mix, issues = [] }: MixResultProps) {
   return (
     <section aria-label="Result" className="rounded-lg border bg-card p-5">
       <dl>
@@ -17,13 +21,19 @@ export function MixResult({ mix, note }: MixResultProps) {
           <dd className="font-mono tabular-nums">{formatAmount(mix.alcoholMl, ' ml')}</dd>
         </div>
       </dl>
-      {note && <p className="mt-4 border-t pt-3 text-sm wrap-anywhere">{note}</p>}
+      {issues.length > 0 && (
+        <ul className="mt-4 space-y-1 border-t pt-3 text-sm wrap-anywhere">
+          {issues.map((issue, i) => (
+            <li key={i}>{issue}</li>
+          ))}
+        </ul>
+      )}
     </section>
   )
 }
 
-/** The same result in a strip, for narrow screens. */
-export function MixSummary({ mix, note }: MixResultProps) {
+/** The same result in a strip for narrow screens, which keeps to one line of issues. */
+export function MixSummary({ mix, issues = [] }: MixResultProps) {
   return (
     <section aria-label="Result">
       <dl className="flex items-end justify-between gap-4">
@@ -40,7 +50,12 @@ export function MixSummary({ mix, note }: MixResultProps) {
           <dd className="font-mono tabular-nums">{formatAmount(mix.alcoholMl, ' ml')}</dd>
         </div>
       </dl>
-      {note && <p className="mt-1 text-sm wrap-anywhere">{note}</p>}
+      {issues.length > 0 && (
+        <p className="mt-1 flex text-sm">
+          <span className="truncate">{issues[0]}</span>
+          {issues.length > 1 && <span className="shrink-0">, and {issues.length - 1} more</span>}
+        </p>
+      )}
     </section>
   )
 }

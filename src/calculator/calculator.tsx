@@ -5,16 +5,22 @@ import { calculateMix } from '@/calculations/mix'
 import { MixResult, MixSummary } from '@/components/mix-result'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { drinkReducer, emptyDrink, nudge, readRow, type DrinkAction, type Row } from './drink.ts'
-import { describeEntry, parseEntry, type Entry } from './entry.ts'
+import {
+  describeIssue,
+  drinkReducer,
+  emptyDrink,
+  nudge,
+  readRow,
+  type DrinkAction,
+  type Field,
+  type Row,
+} from './drink.ts'
+import { describeEntry, parseEntry } from './entry.ts'
 import { Guide } from './guide.tsx'
 
-const negroni: Entry[] = [
-  { name: 'Gin', volume: '30', abv: '43.1' },
-  { name: 'Campari', volume: '30', abv: '25' },
-  { name: 'Sweet vermouth', volume: '30', abv: '15' },
-  { name: 'Melted ice', volume: '25', abv: '0' },
-]
+const negroni = ['Gin 30 43.1', 'Campari 30 25', 'Sweet vermouth 30 15', 'Melted ice 25']
+  .map(parseEntry)
+  .filter((entry) => entry !== null)
 
 export function Calculator() {
   const [drink, dispatch] = useReducer(drinkReducer, emptyDrink)
@@ -26,35 +32,45 @@ export function Calculator() {
   const canUndo = drink.past.length > 0
   const canRedo = drink.future.length > 0
 
-  const counted = drink.rows.flatMap((row) => {
-    const result = readRow(row)
-    return 'liquid' in result ? [{ name: row.name, ...result.liquid }] : []
-  })
-  const mix = calculateMix(counted)
-  const note = resultNote(
-    counted.filter((liquid) => liquid.abvPercent === null && liquid.volumeMl > 0),
-    drink.rows.length - counted.length,
-  )
+  const mix = calculateMix(drink.rows.map((row) => readRow(row).liquid))
+  const issues = drink.rows.map(describeIssue).filter((issue) => issue !== null)
 
-  /** Selects the focused number again after changing it, so typing replaces it. */
-  function dispatchAndSelect(action: DrinkAction) {
+  /**
+   * Keeps typing useful after a change: the focused number is selected again so
+   * typing replaces it, and if the focused row is gone, focus goes to the entry box.
+   */
+  function dispatchAndRefocus(action: DrinkAction) {
     flushSync(() => dispatch(action))
     const focused = document.activeElement
     if (focused instanceof HTMLInputElement && focused.matches('[inputmode=decimal]')) {
       focused.select()
+    } else if (focused === document.body) {
+      entryRef.current?.focus()
     }
   }
 
   function undo() {
     if (!canUndo) return
-    dispatchAndSelect({ type: 'undo' })
+    dispatchAndRefocus({ type: 'undo' })
     setAnnouncement('Undone')
   }
 
   function redo() {
     if (!canRedo) return
-    dispatchAndSelect({ type: 'redo' })
+    dispatchAndRefocus({ type: 'redo' })
     setAnnouncement('Redone')
+  }
+
+  function clear() {
+    dispatch({ type: 'clear' })
+    setAnnouncement('Cleared')
+    entryRef.current?.focus()
+  }
+
+  function fillInNegroni() {
+    dispatch({ type: 'add', entries: negroni })
+    setAnnouncement('Added a Negroni')
+    entryRef.current?.focus()
   }
 
   useEffect(() => {
@@ -85,7 +101,7 @@ export function Calculator() {
 
       <div className="mt-6 grid items-start gap-x-10 md:grid-cols-[1fr_15rem]">
         <div className="sticky top-0 z-10 -mx-4 mb-4 border-b bg-background px-4 py-3 md:hidden">
-          <MixSummary mix={mix} note={note} />
+          <MixSummary mix={mix} issues={issues} />
         </div>
 
         <div className="min-w-0">
@@ -113,10 +129,10 @@ export function Calculator() {
 
           {drink.rows.length > 0 ? (
             <div className="mt-4">
-              <div className="flex gap-2 border-b pb-2 text-sm text-muted-foreground" aria-hidden>
+              <div className="flex gap-1.5 border-b pb-2 text-sm sm:gap-2 text-muted-foreground" aria-hidden>
                 <span className="flex-1">Liquid</span>
-                <span className="w-18 pr-2.5 text-right">ml</span>
-                <span className="w-18 pr-2.5 text-right">ABV %</span>
+                <span className="w-16 pr-2.5 text-right sm:w-18">ml</span>
+                <span className="w-16 pr-2.5 text-right sm:w-18">ABV %</span>
                 <span className="w-11" />
               </div>
               <ul aria-label="Liquids">
@@ -126,7 +142,7 @@ export function Calculator() {
                     row={row}
                     onEdit={(field, value) => dispatch({ type: 'edit', id: row.id, field, value })}
                     onNudge={(field, value) =>
-                      dispatchAndSelect({ type: 'edit', id: row.id, field, value })
+                      dispatchAndRefocus({ type: 'edit', id: row.id, field, value })
                     }
                     onFinishEditing={() => dispatch({ type: 'finishEditing' })}
                     onEnter={() => entryRef.current?.focus()}
@@ -144,25 +160,30 @@ export function Calculator() {
               <button
                 type="button"
                 className="text-foreground underline underline-offset-4"
-                onClick={() => dispatch({ type: 'add', entries: negroni })}
+                onClick={fillInNegroni}
               >
                 Fill in a Negroni
               </button>
             </p>
           )}
 
-          <div className="mt-3 -ml-3 flex gap-2">
+          <div className="-mx-3 mt-3 flex gap-2">
             <HistoryButton onClick={undo} disabled={!canUndo}>
               <Undo2 /> Undo
             </HistoryButton>
             <HistoryButton onClick={redo} disabled={!canRedo}>
               <Redo2 /> Redo
             </HistoryButton>
+            {drink.rows.length > 0 && (
+              <Button variant="ghost" className="ml-auto h-11 px-3 text-base" onClick={clear}>
+                Clear
+              </Button>
+            )}
           </div>
         </div>
 
         <div className="sticky top-6 hidden md:block">
-          <MixResult mix={mix} note={note} />
+          <MixResult mix={mix} issues={issues} />
         </div>
       </div>
 
@@ -188,21 +209,10 @@ function HistoryButton(props: HistoryButtonProps) {
   )
 }
 
-function resultNote(unknown: { name: string }[], leftOut: number) {
-  const notes = []
-  if (unknown.length > 0) {
-    notes.push(`No ABV for ${unknown.map((liquid) => liquid.name || 'unnamed liquid').join(', ')}.`)
-  }
-  if (leftOut > 0) {
-    notes.push(`${leftOut} ${leftOut === 1 ? 'liquid' : 'liquids'} not counted.`)
-  }
-  return notes.join(' ')
-}
-
 type LiquidRowProps = {
   row: Row
-  onEdit: (field: keyof Entry, value: string) => void
-  onNudge: (field: keyof Entry, value: string) => void
+  onEdit: (field: Field, value: string) => void
+  onNudge: (field: Field, value: string) => void
   onFinishEditing: () => void
   onEnter: () => void
   onRemove: () => void
@@ -216,27 +226,21 @@ function LiquidRow({
   onEnter,
   onRemove,
 }: LiquidRowProps) {
-  const result = readRow(row)
-  const problem = 'problem' in result ? result.problem : null
-  const problemId = `problem-${row.id}`
+  const { volumeError, abvError } = readRow(row)
+  const errorId = `error-${row.id}`
   const label = row.name || 'unnamed liquid'
 
-  function field(name: keyof Entry) {
+  function numberField(name: 'volume' | 'abv', error: string | null, step: number, max?: number) {
     return {
       value: row[name],
+      placeholder: '?',
+      autoComplete: 'off',
+      inputMode: 'decimal' as const,
+      'aria-invalid': error !== null,
+      'aria-describedby': error ? errorId : undefined,
+      className: 'h-11 w-16 bg-card text-right font-mono tabular-nums sm:w-18 md:text-base',
       onChange: (event: React.ChangeEvent<HTMLInputElement>) => onEdit(name, event.target.value),
       onBlur: onFinishEditing,
-      autoComplete: 'off',
-    }
-  }
-
-  function numberField(name: 'volume' | 'abv', step: number, max?: number) {
-    return {
-      ...field(name),
-      inputMode: 'decimal' as const,
-      'aria-invalid': problem?.field === name && row[name] !== '',
-      'aria-describedby': problem?.field === name ? problemId : undefined,
-      className: 'h-11 w-18 bg-card text-right font-mono tabular-nums md:text-base',
       onFocus: (event: React.FocusEvent<HTMLInputElement>) => event.target.select(),
       onKeyDown: (event: React.KeyboardEvent) => {
         if (event.key === 'Enter') onEnter()
@@ -260,15 +264,15 @@ function LiquidRow({
 
   return (
     <li className="border-b py-1.5">
-      <div className="flex items-center gap-2">
-        <Input
-          {...field('name')}
-          aria-label="Name"
-          onKeyDown={(event) => event.key === 'Enter' && onEnter()}
-          className="-ml-2.5 h-11 flex-1 border-transparent hover:border-input md:text-base dark:bg-transparent"
+      <div className="flex items-center gap-1.5 sm:gap-2">
+        <NameField
+          value={row.name}
+          onChange={(value) => onEdit('name', value)}
+          onBlur={onFinishEditing}
+          onEnter={onEnter}
         />
-        <Input {...numberField('volume', 1)} aria-label={`${label}, ml`} placeholder="–" />
-        <Input {...numberField('abv', 0.5, 100)} aria-label={`${label}, ABV %`} placeholder="?" />
+        <Input {...numberField('volume', volumeError, 1)} aria-label={`${label}, ml`} />
+        <Input {...numberField('abv', abvError, 0.5, 100)} aria-label={`${label}, ABV %`} />
         <Button
           variant="ghost"
           className="size-11 text-muted-foreground"
@@ -278,11 +282,45 @@ function LiquidRow({
           <X />
         </Button>
       </div>
-      {problem && (
-        <p id={problemId} className="pb-1 text-sm text-muted-foreground">
-          {problem.message}, so not counted.
+      {(volumeError || abvError) && (
+        <p id={errorId} className="pb-1 text-sm text-destructive">
+          {[volumeError, abvError].filter(Boolean).join('. ')}.
         </p>
       )}
     </li>
+  )
+}
+
+type NameFieldProps = {
+  value: string
+  onChange: (value: string) => void
+  onBlur: () => void
+  onEnter: () => void
+}
+
+/** Wraps long names, so it is always clear which liquid this is. */
+function NameField({ value, onChange, onBlur, onEnter }: NameFieldProps) {
+  const text = 'col-start-1 row-start-1 px-2.5 py-2 wrap-anywhere whitespace-pre-wrap'
+  return (
+    <div className="-ml-2.5 grid min-h-11 min-w-0 flex-1 leading-6">
+      {/* A hidden copy of the text gives the box its height. */}
+      <span aria-hidden className={`${text} invisible border`}>
+        {value}{' '}
+      </span>
+      <textarea
+        aria-label="Name"
+        rows={1}
+        value={value}
+        onChange={(event) => onChange(event.target.value.replace(/\n/g, ' '))}
+        onBlur={onBlur}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter') return
+          event.preventDefault()
+          onEnter()
+        }}
+        autoComplete="off"
+        className={`${text} w-full resize-none overflow-hidden rounded-lg border border-transparent bg-transparent outline-none hover:border-input focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50`}
+      />
+    </div>
   )
 }

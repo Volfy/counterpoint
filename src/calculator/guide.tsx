@@ -30,7 +30,7 @@ export function Guide() {
           <ul className="list-disc space-y-2 pl-5">
             <li>
               With two numbers, the first is ml and the second is ABV. Add <b>ml</b> or <b>%</b> to
-              use another order.
+              use another order, or to put the amount first.
             </li>
             <li>
               If the name ends in a number, add <b>ml</b> to the amount, as with Absinth 66.
@@ -39,7 +39,7 @@ export function Guide() {
               Names ending in water, ice, juice, syrup or soda start at 0% if you leave the ABV
               out. You can change it.
             </li>
-            <li>Decimal points and decimal commas both work.</li>
+            <li>Decimal points and decimal commas both work. So do commas between the parts.</li>
           </ul>
         </GuideSection>
 
@@ -61,19 +61,20 @@ export function Guide() {
               Redo with the button, <Key>⌘ Shift Z</Key> or <Key>Ctrl Shift Z</Key>. Once you make
               a new change, there is nothing to redo.
             </li>
+            <li>
+              <b>Clear</b> empties the list for a new drink. Undo brings it back.
+            </li>
           </ul>
         </GuideSection>
 
         <GuideSection title="Unknown and missing values">
           <ul className="list-disc space-y-2 pl-5">
             <li>
-              A blank ABV means unknown, not 0%. It makes the strength of the whole drink unknown.
-              Type 0 if there is no alcohol.
+              A blank amount or ABV means unknown, not 0. It makes the result unknown, and the
+              result says which liquid to look at.
             </li>
-            <li>
-              A liquid with no amount, or a value that is not possible, stays in the list but is
-              not counted.
-            </li>
+            <li>Type 0 for the ABV if there is no alcohol.</li>
+            <li>A value that is not possible, such as 250%, also counts as unknown.</li>
           </ul>
         </GuideSection>
 

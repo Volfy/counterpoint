@@ -1,10 +1,19 @@
 import { describe, expect, test } from 'vitest'
-import { drinkReducer, emptyDrink, nudge, readRow, type DrinkAction } from './drink.ts'
+import {
+  describeIssue,
+  drinkReducer,
+  emptyDrink,
+  nudge,
+  readRow,
+  type DrinkAction,
+  type Field,
+} from './drink.ts'
+import { parseEntry } from './entry.ts'
 
-const gin = { name: 'Gin', volume: '30', abv: '40' }
+const gin = parseEntry('gin 30 40')!
 const run = (...actions: DrinkAction[]) => actions.reduce(drinkReducer, emptyDrink)
 const addGin: DrinkAction = { type: 'add', entries: [gin] }
-const edit = (value: string, field: 'volume' | 'abv' = 'volume'): DrinkAction => ({
+const edit = (value: string, field: Field = 'volume'): DrinkAction => ({
   type: 'edit',
   id: 1,
   field,
@@ -37,6 +46,17 @@ describe('undo', () => {
     expect(rows.map((row) => row.name)).toEqual(['Gin', 'Rum'])
   })
 
+  test('skips a value that was changed and changed back', () => {
+    const there = [addGin, edit('45'), edit('30')]
+    expect(run(...there, undo).rows).toEqual([])
+    expect(run(...there, { type: 'finishEditing' }, undo).rows).toEqual([])
+  })
+
+  test('brings back a cleared drink', () => {
+    expect(run(addGin, { type: 'clear' }).rows).toEqual([])
+    expect(run(addGin, { type: 'clear' }, undo).rows).toHaveLength(1)
+  })
+
   test('does nothing when there is nothing to undo', () => {
     expect(run(undo)).toEqual(emptyDrink)
   })
@@ -62,6 +82,7 @@ describe('redo', () => {
     ['adding', addGin],
     ['editing', edit('50')],
     ['removing', { type: 'remove', id: 1 }],
+    ['clearing', { type: 'clear' }],
   ])('%s clears what could be redone', (_, change) => {
     const changed = run(addGin, edit('45'), undo, change)
     expect(drinkReducer(changed, redo)).toEqual(changed)
@@ -72,29 +93,60 @@ test('never reuses an id, so rows keep their identity after undo', () => {
   expect(run(addGin, undo, addGin).rows[0].id).toBe(2)
 })
 
+describe('an automatic 0%', () => {
+  const addWater: DrinkAction = { type: 'add', entries: [parseEntry('water 60')!] }
+  const abvAfter = (...actions: DrinkAction[]) => run(addWater, ...actions).rows[0].abv
+
+  test('goes when the liquid is renamed to something else, and comes back', () => {
+    expect(abvAfter(edit('Vodka', 'name'))).toBe('')
+    expect(abvAfter(edit('Vodka', 'name'), edit('Lemon juice', 'name'))).toBe('0')
+  })
+
+  test('stays once typed by hand', () => {
+    expect(abvAfter(edit('', 'abv'), edit('0', 'abv'), edit('Vodka', 'name'))).toBe('0')
+  })
+})
+
 describe('reading a row', () => {
-  const read = (volume: string, abv: string) => readRow({ id: 1, name: 'Gin', volume, abv })
+  const row = (volume: string, abv: string) => ({ ...gin, id: 1, volume, abv })
 
   test.each([
-    ['30', '40', { volumeMl: 30, abvPercent: 40 }],
-    ['22,5', '43,1', { volumeMl: 22.5, abvPercent: 43.1 }],
-    ['30.', '40', { volumeMl: 30, abvPercent: 40 }],
-    ['0', '100', { volumeMl: 0, abvPercent: 100 }],
-    ['30', '', { volumeMl: 30, abvPercent: null }],
-  ])('counts %s ml at "%s"', (volume, abv, liquid) => {
-    expect(read(volume, abv)).toEqual({ liquid })
+    ['30', '40', 30, 40],
+    ['22,5', '43,1', 22.5, 43.1],
+    ['30.', '40', 30, 40],
+    ['0', '100', 0, 100],
+    ['30', '', 30, null],
+    ['', '40', null, 40],
+  ])('"%s" ml at "%s"%% is %s ml at %s%%', (volume, abv, volumeMl, abvPercent) => {
+    expect(readRow(row(volume, abv))).toEqual({
+      liquid: { volumeMl, abvPercent },
+      volumeError: null,
+      abvError: null,
+    })
+  })
+
+  test.each(['-5', 'lots', '9'.repeat(400)])('an amount of "%s" is unknown', (volume) => {
+    const { liquid, volumeError } = readRow(row(volume, '40'))
+    expect(liquid.volumeMl).toBeNull()
+    expect(volumeError).not.toBeNull()
+  })
+
+  test.each(['140', '-1', 'strong'])('an ABV of "%s" is unknown', (abv) => {
+    const { liquid, abvError } = readRow(row('30', abv))
+    expect(liquid.abvPercent).toBeNull()
+    expect(abvError).not.toBeNull()
   })
 
   test.each([
-    ['', '40', 'volume'],
-    ['-5', '40', 'volume'],
-    ['lots', '40', 'volume'],
-    ['9'.repeat(400), '40', 'volume'],
-    ['30', '140', 'abv'],
-    ['30', '-1', 'abv'],
-    ['30', 'strong', 'abv'],
-  ])('leaves out %s ml at "%s"', (volume, abv, field) => {
-    expect(read(volume, abv)).toMatchObject({ problem: { field } })
+    ['30', '40', null],
+    ['30', '', 'No ABV for Gin'],
+    ['', '40', 'No amount for Gin'],
+    ['', '', 'No amount or ABV for Gin'],
+    ['0', '', null],
+    ['30', '250', 'Check the ABV of Gin'],
+    ['-1', '250', 'Check the amount and ABV of Gin'],
+  ])('"%s" ml at "%s"%% has the issue: %s', (volume, abv, issue) => {
+    expect(describeIssue(row(volume, abv))).toBe(issue)
   })
 })
 
@@ -102,6 +154,7 @@ test.each([
   ['43.1', 0.5, 100, '43.6'],
   ['22,5', 1, undefined, '23.5'],
   ['', 1, undefined, '1'],
+  ['', -1, undefined, ''],
   ['0.5', -1, undefined, '0'],
   ['99.8', 0.5, 100, '100'],
   ['0.1', 0.2, undefined, '0.3'],
