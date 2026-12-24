@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import App from '../App.tsx'
 
 let user: ReturnType<typeof userEvent.setup>
@@ -222,4 +222,47 @@ test('only one liquid is open at a time, and arrow keys change its values', asyn
   expect(screen.queryByRole('textbox', { name: 'Lemon juice, sugar g/L' })).toBeNull()
   await user.keyboard('{ArrowUp}{Tab}{ArrowDown}')
   expect(button(/^Lime juice: Sugar 22 · Acid 45/)).toBeTruthy()
+})
+
+describe('leaving sugar and acid', () => {
+  const sugarBox = () => screen.queryByRole('textbox', { name: 'Lemon juice, sugar g/L' })
+
+  beforeEach(async () => {
+    await user.keyboard('lemon juice 20{Enter}gin 30 40{Enter}')
+    await user.click(button(/^Lemon juice: /))
+    await user.keyboard('30')
+  })
+
+  test('by clicking another box closes them, keeps the value and goes there', async () => {
+    await user.click(field('Gin, ml'))
+    expect(sugarBox()).toBeNull()
+    expect(button(/^Lemon juice: Sugar 30/)).toBeTruthy()
+    expect(document.activeElement).toBe(field('Gin, ml'))
+  })
+
+  test('by clicking an empty part of the page closes them', async () => {
+    await user.click(screen.getByRole('heading', { name: 'Drink calculator' }))
+    expect(sugarBox()).toBeNull()
+  })
+
+  test('with Tab closes them only after the last one', async () => {
+    await user.tab()
+    expect(document.activeElement).toBe(field('Lemon juice, acid g/L'))
+    await user.tab()
+    expect(document.activeElement).toBe(button('Use typical'))
+    await user.tab()
+    expect(sugarBox()).toBeNull()
+    expect(document.activeElement).toBe(screen.getAllByRole('textbox', { name: 'Name' })[1])
+  })
+
+  test('does not happen while moving between them or using typical values', async () => {
+    await user.click(field('Lemon juice, acid g/L'))
+    await user.click(button('Use typical'))
+    expect(sugarBox()).toBeTruthy()
+  })
+
+  test('by clicking the small line again closes them', async () => {
+    await user.click(button(/^Lemon juice: /))
+    expect(sugarBox()).toBeNull()
+  })
 })

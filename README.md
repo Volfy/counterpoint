@@ -42,7 +42,7 @@ Type a name, an amount in ml and an ABV, then press Enter. Only the name is need
 ### Sugar and acid
 
 - After the amount, type `sugar` or `acid` and a number in g/L, in either order. If a label says g per 100 ml, multiply by 10.
-- Or click the small line under a name to open the boxes. Enter closes them.
+- Or click the small line under a name to open the boxes. They close when you press Enter or click elsewhere.
 - The liquids below fill in typical values by themselves. The whole name has to match, so tonic water and sloe gin stay blank.
 - Type over a typical value if you know better. **Use typical**, beside the boxes, brings both back.
 

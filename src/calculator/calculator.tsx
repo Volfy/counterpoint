@@ -155,6 +155,8 @@ export function Calculator() {
                     row={row}
                     isOpen={row.id === openId}
                     onToggle={() => setOpenId(row.id === openId ? null : row.id)}
+                    // Another row may have just been opened, so only ever close this one.
+                    onLeave={() => setOpenId((id) => (id === row.id ? null : id))}
                     onEdit={(field, value) => dispatch({ type: 'edit', id: row.id, field, value })}
                     onNudge={(field, value) =>
                       dispatchAndRefocus({ type: 'edit', id: row.id, field, value })
@@ -244,6 +246,8 @@ type LiquidRowProps = {
   /** Whether sugar and acid can be changed. */
   isOpen: boolean
   onToggle: () => void
+  /** Called after clicking or tabbing away from sugar and acid. */
+  onLeave: () => void
   onUseTypical: () => void
   onEdit: (field: Field, value: string) => void
   onNudge: (field: Field, value: string) => void
@@ -256,6 +260,7 @@ function LiquidRow({
   row,
   isOpen,
   onToggle,
+  onLeave,
   onUseTypical,
   onEdit,
   onNudge,
@@ -266,8 +271,28 @@ function LiquidRow({
   const { errors } = readRow(row)
   const errorText = Object.values(errors).join('. ')
   const sugarRef = useRef<HTMLInputElement>(null)
+  const toggleRef = useRef<HTMLButtonElement>(null)
+  const boxesRef = useRef<HTMLDivElement>(null)
   const errorId = `error-${row.id}`
   const label = row.name || 'unnamed liquid'
+
+  useEffect(() => {
+    if (!isOpen) return
+    // Closing moves the rows below, so wait until a click is over. Closing as soon as
+    // focus leaves would move its target away while the button is still down.
+    function onDone(event: MouseEvent | KeyboardEvent) {
+      if (event instanceof KeyboardEvent && event.key !== 'Tab') return
+      const path = event.composedPath()
+      const isInside = [toggleRef.current, boxesRef.current].some((el) => el && path.includes(el))
+      if (!isInside) onLeave()
+    }
+    document.addEventListener('click', onDone)
+    document.addEventListener('keyup', onDone)
+    return () => {
+      document.removeEventListener('click', onDone)
+      document.removeEventListener('keyup', onDone)
+    }
+  })
 
   function numberField(name: NumberField) {
     return {
@@ -312,6 +337,7 @@ function LiquidRow({
             onEnter={onEnter}
           />
           <button
+            ref={toggleRef}
             type="button"
             className="min-h-7 rounded-md px-2.5 pb-1 text-left text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-expanded:text-foreground"
             aria-expanded={isOpen}
@@ -334,7 +360,10 @@ function LiquidRow({
         </Button>
       </div>
       {isOpen && (
-        <div className="flex flex-wrap items-center gap-x-2 pt-1 pb-1.5 text-sm text-muted-foreground">
+        <div
+          ref={boxesRef}
+          className="flex flex-wrap items-center gap-x-2 pt-1 pb-1.5 text-sm text-muted-foreground"
+        >
           <label className="flex items-center gap-2">
             Sugar
             <Input

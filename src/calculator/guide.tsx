@@ -57,7 +57,8 @@ export function Guide() {
               order. If a label says g per 100 ml, multiply by 10.
             </li>
             <li>
-              Or click the small line under a name to open the boxes. <Key>Enter</Key> closes them.
+              Or click the small line under a name to open the boxes. They close when you press{' '}
+              <Key>Enter</Key> or click elsewhere.
             </li>
             <li>
               The liquids below fill in typical values by themselves. The whole name has to match,
