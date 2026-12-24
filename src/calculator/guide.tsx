@@ -86,7 +86,17 @@ export function Guide() {
               ))}
             </tbody>
           </table>
-          <p>Syrup ratios are sugar to water by weight. Fresh juice varies from fruit to fruit.</p>
+          <p>
+            Syrup ratios are sugar to water by weight, calculated from the{' '}
+            <Source href="https://www.ams.usda.gov/sites/default/files/media/SucroseConversionTableXV.pdf">
+              USDA sucrose table
+            </Source>
+            . Juice acid is citric acid in fresh juice, from{' '}
+            <Source href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2637791">
+              Penniston et al. 2008
+            </Source>
+            , and juice sugar is from USDA food data. Fresh juice varies from fruit to fruit.
+          </p>
         </GuideSection>
 
         <GuideSection title="Changing it">
@@ -141,6 +151,14 @@ function GuideSection({ title, children }: { title: string; children: React.Reac
       <h2 className="font-heading text-lg font-semibold">{title}</h2>
       {children}
     </section>
+  )
+}
+
+function Source({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <a href={href} target="_blank" rel="noreferrer" className="underline underline-offset-4">
+      {children}
+    </a>
   )
 }
 
