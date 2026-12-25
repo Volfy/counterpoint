@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
   canUseTypical,
+  describeAdded,
   describeEntry,
   describeIssues,
   describeSolutes,
@@ -23,7 +24,7 @@ import {
   type NumberField,
   type Row,
 } from './drink.ts'
-import { describeAddedMl, drySolute, parseEntry, type Entry, type Unit } from './entry.ts'
+import { drySolute, parseEntry, type Entry, type Unit } from './entry.ts'
 import { Guide } from './guide.tsx'
 
 const negroni = ['Gin 30 43.1', 'Campari 30 25', 'Sweet vermouth 30 15', 'Melted ice 25']
@@ -119,7 +120,7 @@ export function Calculator() {
     <>
       <h1 className="font-heading text-3xl font-semibold tracking-tight">Drink calculator</h1>
 
-      <div className="mt-6 grid items-start gap-x-10 md:grid-cols-[1fr_15rem]">
+      <div className="mt-6 grid grid-cols-1 items-start gap-x-10 md:grid-cols-[1fr_15rem]">
         <div className="sticky top-0 z-10 -mx-4 mb-4 border-b bg-background px-4 py-3 md:hidden">
           <MixSummary mix={mix} issues={issues} />
         </div>
@@ -319,7 +320,7 @@ function LiquidRow({
   onEnter,
   onRemove,
 }: LiquidRowProps) {
-  const { amount, errors } = readRow(row)
+  const { errors } = readRow(row)
   const solute = drySolute(row)
   const otherUnit = row.unit === 'g' ? 'ml' : 'g'
   const errorText = Object.values(errors).join('. ')
@@ -399,7 +400,7 @@ function LiquidRow({
           />
           {solute ? (
             <p className="min-h-7 px-2.5 pb-1 text-sm text-muted-foreground first-letter:uppercase">
-              {(amount !== null && describeAddedMl(amount, solute)) || `dry ${solute}`}
+              {describeAdded(row).join(' · ') || `dry ${solute}`}
             </p>
           ) : (
             <button

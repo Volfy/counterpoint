@@ -26,6 +26,25 @@ const edit = (value: string, field: Field = 'amount'): DrinkAction => ({
 })
 const undo: DrinkAction = { type: 'undo' }
 
+describe('renaming', () => {
+  const start = (line: string): DrinkAction => ({ type: 'add', entries: [parseEntry(line)!] })
+  const done: DrinkAction = { type: 'finishEditing' }
+
+  test('and changing the name back leaves nothing to undo', () => {
+    const { past } = run(start('fernet 30'), edit('Fernetx', 'name'), edit('Fernet', 'name'), done)
+    expect(past).toHaveLength(1)
+  })
+
+  test('fills in an ABV that was never given', () => {
+    expect(run(start('orange juce 30'), edit('Orange juice', 'name')).rows[0].abv).toBe('0')
+  })
+
+  test('leaves an ABV that was cleared on purpose', () => {
+    const cleared = [start('elderflower syrup 30'), edit('', 'abv'), done]
+    expect(run(...cleared, edit('St Germain syrup', 'name')).rows[0].abv).toBe('')
+  })
+})
+
 describe('undo', () => {
   test('undoes typing in one value as a single step', () => {
     expect(run(addGin, edit('4'), edit('45'), undo).rows[0].amount).toBe('30')
@@ -288,7 +307,7 @@ describe('dry sugar', () => {
     const renamed = (name: string) => readRow(run(add, edit(name, 'name')).rows[0])
     expect(renamed('Rum')).toMatchObject({ ingredient: { volumeMl: null }, amount: 100, errors: {} })
     expect(renamed('Honey').ingredient).toMatchObject({ abvPercent: 0, sugarGPerL: 1175 })
-    expect(renamed('Malic acid').ingredient).toEqual({ acidG: 100 })
+    expect(renamed('Malic acid').ingredient).toEqual({ acidG: 100, waterG: 0 })
   })
 
   test('does not keep what it has no use for', () => {

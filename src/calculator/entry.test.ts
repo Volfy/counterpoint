@@ -129,6 +129,12 @@ test.each([
   // Acid powders
   ['5 g citric acid', 'Citric acid, 5 g, adds 3 ml'],
   ['malic acid powder 2.5', 'Malic acid powder, 2.5 g, adds 1.5 ml'],
+  ['anhydrous citric acid 5', 'Anhydrous citric acid, 5 g, adds 3 ml'],
+  ['powdered citric acid 5g', 'Powdered citric acid, 5 g, adds 3 ml'],
+  ['dl-malic acid 5', 'Dl-malic acid, 5 g, adds 3 ml'],
+  ['citric acid monohydrate 5', 'Citric acid monohydrate, 5 g, adds 3.2 ml, 4.6 g acid'],
+  ['citric acid -5', 'Citric acid, -5 g'],
+  ['citric solution 30 0 sugar 0 acid 100', 'Citric solution, 30 ml, 0%, sugar 0 g/L, acid 100 g/L'],
   ['Tartaric Acid', 'Tartaric Acid, no amount'],
   ['citric acid 5g 40 acid 3', 'Citric acid, 5 g, adds 3 ml, ignoring 40% and acid 3'],
   ['citric acid 5ml', 'Citric acid, 5 ml, ABV unknown'],
@@ -136,7 +142,9 @@ test.each([
   ['lactic acid 5', 'Lactic acid, 5 ml, ABV unknown'],
   // Honey
   ['honey 20', 'Honey, 20 ml, 0%, sugar 1175 g/L (typical), acid 8 g/L (typical)'],
-  ['acacia honey 20g', 'Acacia honey, 20 g (ml needs sugar), 0%'],
+  ['raw honey 20g', 'Raw honey, 20 g (13.8 ml), 0%, sugar 1175 g/L (typical), acid 8 g/L (typical)'],
+  ['american honey 60', 'American honey, 60 ml, ABV unknown'],
+  ['jack daniels honey 60', 'Jack daniels honey, 60 ml, ABV unknown'],
   ['sugar 5', 'Sugar, 5 g, adds 3.1 ml'],
   ['sugar 5ml', 'Sugar, 5 ml, ABV unknown'],
   ['brandy 1,500g 40 sugar 0', 'Brandy, 1.500 g (1.6 ml), 40%, sugar 0 g/L'],

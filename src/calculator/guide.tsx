@@ -60,6 +60,10 @@ export function Guide() {
                 <b>1500g</b> or <b>1.5kg</b> instead.
               </li>
               <li>
+                A <b>%</b> is always the ABV, even for an acid solution. Give its acid in g/L, as in{' '}
+                <b>citric solution 30 0 sugar 0 acid 100</b>.
+              </li>
+              <li>
                 You can put commas between the parts if each is followed by a space, as in{' '}
                 <b>gin, 30, 43.1</b>.
               </li>
@@ -87,9 +91,14 @@ export function Guide() {
               </li>
               <li>
                 Citric, malic and tartaric acid powders also only need their weight, and add 0.6 ml
-                per g. If a packet says citric acid monohydrate, type 9% less, as that part is water.
+                per g. Type <b>citric acid monohydrate</b> if the packet says so, and the 9% of it that is
+                water is not counted as acid.
               </li>
-              <li>Honey is weighed like any other liquid.</li>
+              <li>
+                Honey is weighed like any other liquid. The kinds listed under Typical values work
+                straight away. Others need their ABV and sugar, as the name could also be a honey
+                liqueur.
+              </li>
               <li>Other powders, leaves and spices cannot be weighed yet.</li>
             </List>
           </Section>
@@ -105,8 +114,8 @@ export function Guide() {
                 know better. <b>Use typical</b>, beside the boxes, brings them back.
               </li>
               <li>
-                Other names ending in water, ice, juice, syrup, soda or honey start at 0% if you
-                leave the ABV out. You can change it.
+                Other names ending in water, ice, juice, syrup or soda start at 0% if you leave the
+                ABV out. You can change it.
               </li>
               <li>
                 If a liquid below normally has no alcohol but is not at 0%, the list points it out,

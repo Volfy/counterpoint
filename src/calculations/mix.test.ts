@@ -263,6 +263,10 @@ describe('dry acid', () => {
     expect(mix.acidG).toBe(acidG)
   })
 
+  test('counts the water in a powder as volume, not acid', () => {
+    expect(calculateMix([{ acidG: 10, waterG: 1 }])).toMatchObject({ volumeMl: 7, acidG: 10 })
+  })
+
   test.each([-1, NaN, Infinity])('%s g is rejected', (acidG) => {
     expect(() => calculateMix([{ acidG }])).toThrow(RangeError)
   })

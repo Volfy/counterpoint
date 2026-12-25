@@ -29,7 +29,20 @@ export const typicalValues: (Typical & { names: string[] })[] = [
   { names: ['lime juice'], abv: '0', sugar: '17', acid: '46' },
   { names: ['1:1 syrup', 'simple syrup'], abv: '0', sugar: '615', acid: '0' },
   { names: ['2:1 syrup'], abv: '0', sugar: '885', acid: '0' },
-  { names: ['honey'], abv: '0', sugar: '1175', acid: '8' },
+  {
+    names: [
+      'honey',
+      'raw honey',
+      'runny honey',
+      'set honey',
+      'clover honey',
+      'wildflower honey',
+      'acacia honey',
+    ],
+    abv: '0',
+    sugar: '1175',
+    acid: '8',
+  },
 ]
 
 /** Needs the whole name to match, so tonic water and sloe gin are not taken as sugar-free. */

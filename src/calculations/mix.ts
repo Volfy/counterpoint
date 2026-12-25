@@ -16,6 +16,8 @@ export type DrySugar = {
 /** Pure acid added as a powder, by weight. */
 export type DryAcid = {
   acidG: number | null
+  /** Water held in the powder, as in citric acid monohydrate. */
+  waterG?: number
 }
 
 export type Mix = {
@@ -66,13 +68,16 @@ export function calculateMix(ingredients: readonly (Liquid | DrySugar | DryAcid)
   for (const ingredient of ingredients) {
     if ('sugarG' in ingredient) {
       assertAmount('Sugar', ingredient.sugarG, 'g')
-      volumeMl = add(volumeMl, dissolvedSugarMl(ingredient.sugarG))
+      volumeMl = add(volumeMl, scale(ingredient.sugarG, SUGAR_ML_PER_G))
       sugarG = add(sugarG, ingredient.sugarG)
       continue
     }
     if ('acidG' in ingredient) {
       assertAmount('Acid', ingredient.acidG, 'g')
-      volumeMl = add(volumeMl, dissolvedAcidMl(ingredient.acidG))
+      assertAmount('Water', ingredient.waterG ?? 0, 'g')
+      // Close enough to 1 ml per g for the little water there is.
+      volumeMl = add(volumeMl, scale(ingredient.acidG, ACID_ML_PER_G))
+      volumeMl = add(volumeMl, ingredient.waterG ?? 0)
       acidG = add(acidG, ingredient.acidG)
       continue
     }
@@ -95,12 +100,8 @@ export function calculateMix(ingredients: readonly (Liquid | DrySugar | DryAcid)
   }
 }
 
-export function dissolvedSugarMl(sugarG: number | null) {
-  return sugarG === null ? null : sugarG * SUGAR_ML_PER_G
-}
-
-export function dissolvedAcidMl(acidG: number | null) {
-  return acidG === null ? null : acidG * ACID_ML_PER_G
+function scale(amount: number | null, factor: number) {
+  return amount === null ? null : amount * factor
 }
 
 /** Unknown plus anything is unknown. */

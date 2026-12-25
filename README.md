@@ -54,6 +54,7 @@ Type a name, an amount and an ABV, then press Enter. Only the name is needed. Th
 - Sugar or acid without an amount or ABV before it may need its `g/L`. `campari sugar 250` is read as 250 ml of "Campari sugar".
 - If something like `300g` ends up in the name, the line under the box points it out before you add it.
 - Decimal points and decimal commas both work, so `1,500g` is 1.5 g. Type `1500g` or `1.5kg` instead.
+- A `%` is always the ABV, even for an acid solution. Give its acid in g/L, as in `citric solution 30 0 sugar 0 acid 100`.
 - You can put commas between the parts if each is followed by a space, as in `gin, 30, 43.1`.
 
 ### Weighing
@@ -62,15 +63,15 @@ Type a name, an amount and an ABV, then press Enter. Only the name is needed. Th
 - Both the ABV and the sugar are needed, even if they are 0. Until then the list shows `? ml`, and the volume and strength are unknown. Acid is not needed, but counts if you give it.
 - Liquids with typical values already have their sugar. They have their ABV too, except for the spirits.
 - Dry sugar only needs its weight. It adds 0.62 ml per g, and is taken to dissolve completely. Brown sugar counts as pure sugar.
-- Citric, malic and tartaric acid powders also only need their weight, and add 0.6 ml per g. If a packet says citric acid monohydrate, type 9% less, as that part is water.
-- Honey is weighed like any other liquid.
+- Citric, malic and tartaric acid powders also only need their weight, and add 0.6 ml per g. Type `citric acid monohydrate` if the packet says so, and the 9% of it that is water is not counted as acid.
+- Honey is weighed like any other liquid. The kinds listed under Typical values work straight away. Others need their ABV and sugar, as the name could also be a honey liqueur.
 - Other powders, leaves and spices cannot be weighed yet.
 
 ### Typical values
 
 - The liquids below fill in typical values by themselves. The whole name has to match, so tonic water and sloe gin stay blank.
 - They are marked as typical, on a phone once you open the boxes. Type over them if you know better. **Use typical**, beside the boxes, brings them back.
-- Other names ending in water, ice, juice, syrup, soda or honey start at 0% if you leave the ABV out. You can change it.
+- Other names ending in water, ice, juice, syrup or soda start at 0% if you leave the ABV out. You can change it.
 - If a liquid below normally has no alcohol but is not at 0%, the list points it out, for example after you rename Campari to simple syrup. Your ABV stays unless you press **Use typical**. **Dismiss** hides the message until you rename the liquid.
 
 | Typical values | ABV % | Sugar g/L | Acid g/L |
@@ -81,7 +82,7 @@ Type a name, an amount and an ABV, then press Enter. Only the name is needed. Th
 | lime juice | 0 | 17 | 46 |
 | 1:1 syrup, simple syrup | 0 | 615 | 0 |
 | 2:1 syrup | 0 | 885 | 0 |
-| honey | 0 | 1175 | 8 |
+| honey, raw honey, runny honey, set honey, clover honey, wildflower honey, acacia honey | 0 | 1175 | 8 |
 
 ### Changing the list
 
