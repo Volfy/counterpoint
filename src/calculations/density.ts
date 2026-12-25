@@ -1,4 +1,4 @@
-import { SUGAR_ML_PER_G } from './mix.ts'
+import { ACID_ML_PER_G, SUGAR_ML_PER_G } from './mix.ts'
 
 /**
  * Grams in 1 ml of alcohol and water at 20 °C, for every 5% ABV from 0 to 100%.
@@ -12,11 +12,6 @@ const DENSITIES = [
   0.9982, 0.9911, 0.9848, 0.979, 0.9736, 0.9681, 0.9622, 0.9556, 0.948, 0.9396, 0.9302, 0.92,
   0.9092, 0.8977, 0.8856, 0.8728, 0.8593, 0.8449, 0.8292, 0.8114, 0.7893,
 ]
-/**
- * How much 1 g of dissolved acid adds to the volume. Engineering ToolBox's table for
- * citric acid in water at 20 °C gives 0.595 ml at 5% and 0.600 ml at 30%.
- */
-const ACID_ML_PER_G = 0.6
 const STEP = 100 / (DENSITIES.length - 1)
 
 /**

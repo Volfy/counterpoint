@@ -126,7 +126,17 @@ test.each([
   ['campari 30 sugar 250 5 acid', 'Campari, 30 ml, ABV unknown, sugar 250 g/L, acid 5 g/L'],
   ['campari sugar 30 25', 'Campari sugar, 30 ml, 25%'],
   ['30 ml brown sugar', 'Brown sugar, 30 ml, ABV unknown'],
-  ['citric acid 5', 'Citric acid, 5 ml, ABV unknown'],
+  // Acid powders
+  ['5 g citric acid', 'Citric acid, 5 g, adds 3 ml'],
+  ['malic acid powder 2.5', 'Malic acid powder, 2.5 g, adds 1.5 ml'],
+  ['Tartaric Acid', 'Tartaric Acid, no amount'],
+  ['citric acid 5g 40 acid 3', 'Citric acid, 5 g, adds 3 ml, ignoring 40% and acid 3'],
+  ['citric acid 5ml', 'Citric acid, 5 ml, ABV unknown'],
+  ['citric acid solution 5', 'Citric acid solution, 5 ml, ABV unknown'],
+  ['lactic acid 5', 'Lactic acid, 5 ml, ABV unknown'],
+  // Honey
+  ['honey 20', 'Honey, 20 ml, 0%, sugar 1175 g/L (typical), acid 8 g/L (typical)'],
+  ['acacia honey 20g', 'Acacia honey, 20 g (ml needs sugar), 0%'],
   ['sugar 5', 'Sugar, 5 g, adds 3.1 ml'],
   ['sugar 5ml', 'Sugar, 5 ml, ABV unknown'],
   ['brandy 1,500g 40 sugar 0', 'Brandy, 1.500 g (1.6 ml), 40%, sugar 0 g/L'],

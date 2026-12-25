@@ -12,6 +12,8 @@ export type Typical = {
  *   Manual, Appendix XV, May 2025): 50% and 66.7% sugar at 20 °C.
  * - Juice acid is citric acid in fresh juice, from Penniston et al. 2008
  *   (PMC2637791). Juice sugar is from USDA food data, about 2.5 and 1.7 g per 100 g.
+ * - Honey is 82.1% sugar and 339 g a cup (1.433 g/ml) in USDA food data, and 0.57% acid
+ *   in USDA's survey of American honeys (White et al. 1962).
  * - Plain spirits are distilled, which leaves sugar and acid behind. Rum is left
  *   out because it is often sweetened.
  */
@@ -27,6 +29,7 @@ export const typicalValues: (Typical & { names: string[] })[] = [
   { names: ['lime juice'], abv: '0', sugar: '17', acid: '46' },
   { names: ['1:1 syrup', 'simple syrup'], abv: '0', sugar: '615', acid: '0' },
   { names: ['2:1 syrup'], abv: '0', sugar: '885', acid: '0' },
+  { names: ['honey'], abv: '0', sugar: '1175', acid: '8' },
 ]
 
 /** Needs the whole name to match, so tonic water and sloe gin are not taken as sugar-free. */

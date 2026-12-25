@@ -9,6 +9,8 @@ export const basicExamples = [
 
 /** Other orders and rarer cases. */
 export const moreExamples = [
+  { type: 'honey 20g', reads: 'Honey, 20 g (13.8 ml), 0%, sugar 1175 g/L (typical), acid 8 g/L (typical)' },
+  { type: 'citric acid 5', reads: 'Citric acid, 5 g, adds 3 ml' },
   { type: 'fernet', reads: 'Fernet, no amount, ABV unknown' },
   { type: 'rum 40% 60ml', reads: 'Rum, 60 ml, 40%' },
   { type: '30 ml gin 40%', reads: 'Gin, 30 ml, 40%' },

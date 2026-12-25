@@ -283,10 +283,12 @@ describe('dry sugar', () => {
     expect(describeIssues([row('sugar -5g')])).toEqual(['Check the amount of Sugar'])
   })
 
-  test('becomes a weighed liquid once renamed, with its ml unknown', () => {
+  test('becomes a weighed liquid once renamed', () => {
     const add: DrinkAction = { type: 'add', entries: [parseEntry('sugar 100g')!] }
-    const honey = run(add, edit('Honey', 'name')).rows[0]
-    expect(readRow(honey)).toMatchObject({ ingredient: { volumeMl: null }, amount: 100, errors: {} })
+    const renamed = (name: string) => readRow(run(add, edit(name, 'name')).rows[0])
+    expect(renamed('Rum')).toMatchObject({ ingredient: { volumeMl: null }, amount: 100, errors: {} })
+    expect(renamed('Honey').ingredient).toMatchObject({ abvPercent: 0, sugarGPerL: 1175 })
+    expect(renamed('Malic acid').ingredient).toEqual({ acidG: 100 })
   })
 
   test('does not keep what it has no use for', () => {
@@ -345,7 +347,7 @@ describe('a weighed liquid', () => {
     [
       ['gentian 1.2g', 'campari 30 25'],
       [
-        'ABV and sugar missing for Gentian, needed to turn g into ml. Only liquids and sugar can be weighed so far',
+        'ABV and sugar missing for Gentian, needed to turn g into ml. Only liquids, sugar and some acid powders can be weighed so far',
         'Sugar missing for Campari',
         'Acid missing for Gentian, Campari',
       ],
@@ -379,5 +381,35 @@ describe('a weighed liquid', () => {
     ['sugar 100g', ''],
   ])('"%s" shows "%s" in the list', (line, ml) => {
     expect(describeWeighedMl(row(line))).toBe(ml)
+  })
+})
+
+describe('honey and acid powder', () => {
+  const row = (line: string) => ({ ...parseEntry(line)!, id: 1 })
+  const mixOf = (...lines: string[]) =>
+    calculateMix(lines.map((line) => readRow(row(line)).ingredient))
+
+  test('a cup of honey weighs 339 g and is 82.1% sugar', () => {
+    const { volumeMl, sugarG } = mixOf('honey 339g')
+    expect(Math.abs(volumeMl! / 236.6 - 1)).toBeLessThan(0.015)
+    expect(Math.abs(sugarG! / (339 * 0.821) - 1)).toBeLessThan(0.015)
+  })
+
+  test('water, sugar and citric acid can match lemon juice', () => {
+    const made = mixOf('water 955.7', 'sugar 25', 'citric acid 48')
+    const lemon = mixOf('lemon juice 1000')
+    expect(made.volumeMl).toBeCloseTo(1000, 1)
+    expect(made.sugarGPerL).toBeCloseTo(lemon.sugarGPerL!, 1)
+    expect(made.acidGPerL).toBeCloseTo(lemon.acidGPerL!, 1)
+  })
+
+  test('without an amount, only the volume and what depends on it are unknown', () => {
+    expect(mixOf('gin 30 40', 'citric acid')).toMatchObject({
+      volumeMl: null,
+      alcoholMl: 12,
+      sugarG: 0,
+      acidG: null,
+    })
+    expect(describeIssues([row('citric acid')])).toEqual(['No amount for Citric acid'])
   })
 })

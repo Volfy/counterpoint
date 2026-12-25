@@ -13,6 +13,11 @@ export type DrySugar = {
   sugarG: number | null
 }
 
+/** Pure acid added as a powder, by weight. */
+export type DryAcid = {
+  acidG: number | null
+}
+
 export type Mix = {
   /** `null` when any amount is unknown. */
   volumeMl: number | null
@@ -37,14 +42,22 @@ export const MAX_G_PER_L = 1600
 export const SUGAR_ML_PER_G = 0.62
 
 /**
- * Estimates the volume, strength, sugar and acid of liquids and dry sugar mixed together.
+ * The same for acid. In water, 1 g of citric acid adds 0.595 to 0.600 ml (Engineering
+ * ToolBox, 5 to 30%, 20 °C), malic about 0.62 ml (AIM website, from Timmermans 1960,
+ * 25 °C) and tartaric about 0.56 ml (Kharat 2010, NIST ThermoML, 25 °C). They are close
+ * enough to share one figure.
+ */
+export const ACID_ML_PER_G = 0.6
+
+/**
+ * Estimates the volume, strength, sugar and acid of liquids, dry sugar and acid powder mixed together.
  *
  * Volumes are simply added. Real alcohol and water shrink slightly when mixed:
  * negligible in cocktails, but around 2% when strong spirit is diluted with
  * water, as in a homemade liqueur. Sugar and acid are already part of the volume
- * of the liquid they are in, so they add none of their own. Dry sugar does.
+ * of the liquid they are in, so they add none of their own. Dry sugar and acid powder do.
  */
-export function calculateMix(ingredients: readonly (Liquid | DrySugar)[]): Mix {
+export function calculateMix(ingredients: readonly (Liquid | DrySugar | DryAcid)[]): Mix {
   let volumeMl: number | null = 0
   let alcoholMl: number | null = 0
   let sugarG: number | null = 0
@@ -55,6 +68,12 @@ export function calculateMix(ingredients: readonly (Liquid | DrySugar)[]): Mix {
       assertAmount('Sugar', ingredient.sugarG, 'g')
       volumeMl = add(volumeMl, dissolvedSugarMl(ingredient.sugarG))
       sugarG = add(sugarG, ingredient.sugarG)
+      continue
+    }
+    if ('acidG' in ingredient) {
+      assertAmount('Acid', ingredient.acidG, 'g')
+      volumeMl = add(volumeMl, dissolvedAcidMl(ingredient.acidG))
+      acidG = add(acidG, ingredient.acidG)
       continue
     }
     const liquid = ingredient
@@ -78,6 +97,10 @@ export function calculateMix(ingredients: readonly (Liquid | DrySugar)[]): Mix {
 
 export function dissolvedSugarMl(sugarG: number | null) {
   return sugarG === null ? null : sugarG * SUGAR_ML_PER_G
+}
+
+export function dissolvedAcidMl(acidG: number | null) {
+  return acidG === null ? null : acidG * ACID_ML_PER_G
 }
 
 /** Unknown plus anything is unknown. */

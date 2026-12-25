@@ -248,3 +248,22 @@ describe('dry sugar', () => {
     expect(() => calculateMix([{ sugarG }])).toThrow(RangeError)
   })
 })
+
+describe('dry acid', () => {
+  const water = { abvPercent: 0, sugarGPerL: 0, acidGPerL: 0 }
+
+  // The acid, its % by weight, and the density in g/ml from the sources in mix.ts.
+  test.each([
+    ['citric', 30, 1.1346, 0.9982],
+    ['malic', 30, 0.99705 + 0.0038044 * 30 + 1.5176e-5 * 30 ** 2, 0.99705],
+    ['tartaric', 16.76, 1.0762, 0.997],
+  ])('%s acid at %s%% (%s g/ml) is within 1%% of its source', (_, acidG, density, waterDensity) => {
+    const mix = calculateMix([{ ...water, volumeMl: (100 - acidG) / waterDensity }, { acidG }])
+    expect(Math.abs(mix.volumeMl! / (100 / density) - 1)).toBeLessThan(0.01)
+    expect(mix.acidG).toBe(acidG)
+  })
+
+  test.each([-1, NaN, Infinity])('%s g is rejected', (acidG) => {
+    expect(() => calculateMix([{ acidG }])).toThrow(RangeError)
+  })
+})

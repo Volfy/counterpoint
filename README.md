@@ -27,7 +27,7 @@ Type a name, an amount and an ABV, then press Enter. Only the name is needed. Th
 | `sugar 100g` | Sugar, 100 g, adds 62 ml |
 | `brandy 300g 40 sugar 0` | Brandy, 300 g (316.5 ml), 40%, sugar 0 g/L |
 
-- Plain amounts are in ml, except for sugar, which is in g. To weigh a liquid, add `g`.
+- Plain amounts are in ml, except for sugar and acid powders, which are in g. To weigh a liquid, add `g`.
 - Sugar and acid are in g/L. Type them after the amount, or click the small line under a name. If a label says g per 100 ml, multiply by 10.
 - Leave out what you do not know. It counts as unknown, not 0, and the result says what is missing.
 - Change anything in the list, and undo with the button, ⌘ Z or Ctrl Z.
@@ -36,6 +36,8 @@ Type a name, an amount and an ABV, then press Enter. Only the name is needed. Th
 
 | Type this | To get this |
 | --- | --- |
+| `honey 20g` | Honey, 20 g (13.8 ml), 0%, sugar 1175 g/L (typical), acid 8 g/L (typical) |
+| `citric acid 5` | Citric acid, 5 g, adds 3 ml |
 | `fernet` | Fernet, no amount, ABV unknown |
 | `rum 40% 60ml` | Rum, 60 ml, 40% |
 | `30 ml gin 40%` | Gin, 30 ml, 40% |
@@ -60,13 +62,15 @@ Type a name, an amount and an ABV, then press Enter. Only the name is needed. Th
 - Both the ABV and the sugar are needed, even if they are 0. Until then the list shows `? ml`, and the volume and strength are unknown. Acid is not needed, but counts if you give it.
 - Liquids with typical values already have their sugar. They have their ABV too, except for the spirits.
 - Dry sugar only needs its weight. It adds 0.62 ml per g, and is taken to dissolve completely. Brown sugar counts as pure sugar.
-- Honey, powders, leaves and spices cannot be weighed yet.
+- Citric, malic and tartaric acid powders also only need their weight, and add 0.6 ml per g. If a packet says citric acid monohydrate, type 9% less, as that part is water.
+- Honey is weighed like any other liquid.
+- Other powders, leaves and spices cannot be weighed yet.
 
 ### Typical values
 
 - The liquids below fill in typical values by themselves. The whole name has to match, so tonic water and sloe gin stay blank.
 - They are marked as typical, on a phone once you open the boxes. Type over them if you know better. **Use typical**, beside the boxes, brings them back.
-- Other names ending in water, ice, juice, syrup or soda start at 0% if you leave the ABV out. You can change it.
+- Other names ending in water, ice, juice, syrup, soda or honey start at 0% if you leave the ABV out. You can change it.
 - If a liquid below normally has no alcohol but is not at 0%, the list points it out, for example after you rename Campari to simple syrup. Your ABV stays unless you press **Use typical**. **Dismiss** hides the message until you rename the liquid.
 
 | Typical values | ABV % | Sugar g/L | Acid g/L |
@@ -77,6 +81,7 @@ Type a name, an amount and an ABV, then press Enter. Only the name is needed. Th
 | lime juice | 0 | 17 | 46 |
 | 1:1 syrup, simple syrup | 0 | 615 | 0 |
 | 2:1 syrup | 0 | 885 | 0 |
+| honey | 0 | 1175 | 8 |
 
 ### Changing the list
 
@@ -106,10 +111,11 @@ Press **ml** or **g** in an amount box to switch between them. The number stays 
 ### Accuracy and sources
 
 - Volumes are simply added. Real alcohol and water shrink slightly when mixed, which barely matters in cocktails. It is around 2% when strong spirit is diluted with water, as in a homemade liqueur.
-- Weighing assumes 20 °C, and that all acid takes up as much space as citric acid. The effect of sugar was measured in water, so strong, sweet liqueurs are less certain.
+- Weighing assumes 20 °C, and that all acids take up as much space as citric acid and count the same, though some taste more sour than others. The effect of sugar was measured in water, so strong, sweet liqueurs are less certain.
 - **Alcohol and water:** densities from Lange's Handbook of Chemistry, as given on [Wikipedia](https://en.wikipedia.org/wiki/Ethanol_(data_page)), checked against the [OIV's table](https://www.oiv.int/public/medias/2491/oiv-ma-as312-02.pdf) up to 31% ABV.
 - **Sugar and syrups:** [USDA sucrose table](https://www.ams.usda.gov/sites/default/files/media/SucroseConversionTableXV.pdf). Syrup ratios are sugar to water by weight.
-- **Acid:** citric acid densities from [Engineering ToolBox](https://www.engineeringtoolbox.com/density-aqueous-solution-formic-lactic-oxalic-acetic-citric-acid-concentration-d_1953.html).
+- **Acid:** densities of citric acid from [Engineering ToolBox](https://www.engineeringtoolbox.com/density-aqueous-solution-formic-lactic-oxalic-acetic-citric-acid-concentration-d_1953.html), malic from [AIM](https://www.aim.env.uea.ac.uk/aim/accent2/malic-pure.htm) and tartaric from [Kharat 2010](https://trc.nist.gov/ThermoML/10.1007/s10765-010-0736-6.html).
+- **Honey:** sugar and weight per cup from USDA food data, and acid from its survey of American honeys, as given by the [BJCP](https://bjcp.org/mead/ph_acid.pdf). Honey varies, and its weighed ml can be about 1% low.
 - **Juices:** citric acid in fresh juice from [Penniston et al. 2008](https://pmc.ncbi.nlm.nih.gov/articles/PMC2637791), and sugar from USDA food data. Fresh juice varies from fruit to fruit.
 
 Nothing is saved yet. Reloading clears the drink.
