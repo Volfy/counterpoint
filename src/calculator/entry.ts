@@ -1,4 +1,3 @@
-import { dissolvedSugarMl } from '@/calculations/mix'
 import { typicalFor } from './typical.ts'
 
 /** Values are kept as typed, so unfinished or impossible ones can be shown and fixed. */
@@ -7,7 +6,7 @@ export type Entry = {
   amount: string
   unit: Unit
   abv: string
-  /** True while the ABV is an automatic 0% that nobody has confirmed. */
+  /** True until someone gives or clears the ABV. Until then it follows the name: 0% or blank. */
   abvIsDefault: boolean
   /** In g/L. */
   sugar: string
@@ -17,7 +16,7 @@ export type Entry = {
   acidIsTypical: boolean
   /** Typed at the end of the line without a number yet. */
   unfinished?: Solute
-  /** What was typed after dry sugar, which has no use for it. */
+  /** What was typed after dry sugar or acid powder, which have no use for it. */
   ignored?: string
 }
 
@@ -38,7 +37,7 @@ const SUGAR_KINDS = new Set(
 
 /**
  * Reads a line such as "gin 30 43.1" as a name, an amount and an ABV. A plain amount
- * is in ml, except for sugar, which is in g.
+ * is in ml, except for sugar and acid powders, which are in g.
  *
  * Only values at the end count, so "Absinth 66 5ml" keeps 66 in the name. An
  * amount with its unit can also come first, as in "30 ml gin 40%". The ABV then
@@ -59,7 +58,6 @@ export function parseEntry(line: string): Entry | null {
   const { words, solutes, unfinished } = readSolutes(withLateValueMoved(allWords))
   const { nameWords, amount, abv } = readAmountFirst(words) ?? readAmountLast(words)
   const name = nameWords.join(' ').replace(/,+$/, '') || line.trim()
-  const abvIsDefault = abv === null && isAlcoholFree(name)
   const typical = typicalFor(name)
   const named = {
     name: name[0].toUpperCase() + name.slice(1),
@@ -67,7 +65,7 @@ export function parseEntry(line: string): Entry | null {
     unit: readUnit(amount, name),
   }
 
-  if (isDrySugar(named)) {
+  if (drySolute(named)) {
     const ignored = [
       abv !== null && `${abv}%`,
       solutes.sugar !== undefined && `sugar ${solutes.sugar}`,
@@ -77,7 +75,7 @@ export function parseEntry(line: string): Entry | null {
     return {
       ...named,
       abv: '',
-      abvIsDefault: false,
+      abvIsDefault: true,
       sugar: '',
       acid: '',
       sugarIsTypical: false,
@@ -88,8 +86,8 @@ export function parseEntry(line: string): Entry | null {
 
   return {
     ...named,
-    abv: abv ?? (abvIsDefault ? '0' : ''),
-    abvIsDefault,
+    abv: abv ?? (isAlcoholFree(name) ? '0' : ''),
+    abvIsDefault: abv === null,
     sugar: solutes.sugar ?? typical?.sugar ?? '',
     acid: solutes.acid ?? typical?.acid ?? '',
     sugarIsTypical: solutes.sugar === undefined && typical !== null,
@@ -119,7 +117,7 @@ export function inGrams(text: string) {
 
 function readUnit(amount: Value | null, name: string): Unit {
   if (amount?.unit === 'ml' || amount?.unit === 'g') return amount.unit
-  return isPlainSugar(name) ? 'g' : 'ml'
+  return isPlainSugar(name) || isAcidPowder(name) ? 'g' : 'ml'
 }
 
 /**
@@ -271,7 +269,7 @@ function assignValues(
 }
 
 /** Whether a name is sugar itself, such as "brown sugar". */
-export function isSugar(name: string) {
+function isSugar(name: string) {
   return /(^|\s)sugar$/i.test(name.trim())
 }
 
@@ -281,9 +279,21 @@ function isPlainSugar(name: string) {
   return isSugar(name) && words.slice(0, -1).every((word) => SUGAR_KINDS.has(word))
 }
 
+/** Acids sold as a pure powder. Others, such as lactic, are often liquids. */
+function isAcidPowder(name: string) {
+  return /^((anhydrous|powdered|pure)\s+)*((dl|d|l)-)?(citric|malic|tartaric)\s+acid(\s+(anhydrous|monohydrate|powder))*$/i.test(
+    name.trim(),
+  )
+}
+
+/** Whether a name is the kind of citric acid that holds some water. */
+export function isMonohydrate(name: string) {
+  return /\bcitric\s.*\bmonohydrate\b/i.test(name)
+}
+
 /** Whether a name is taken to mean 0% when no ABV is given. */
 export function isAlcoholFree(name: string) {
-  return NO_ALCOHOL.has(name.toLowerCase().split(' ').at(-1)!)
+  return typicalFor(name)?.abv === '0' || NO_ALCOHOL.has(name.toLowerCase().split(' ').at(-1)!)
 }
 
 /** An amount, or sugar or acid, left in a name because the line could not be read, such as "300g". */
@@ -291,14 +301,11 @@ export function findValueInName(name: string) {
   return name.match(/(?:^|\s)(-?[\d.,]*\d(?:ml|g)|(?:sugar|acid) [\d.,]*\d(?:g\/l)?)(?=[\s,]|$)/i)?.[1] ?? null
 }
 
-export function isDrySugar({ name, unit }: Pick<Entry, 'name' | 'unit'>) {
-  return unit === 'g' && isSugar(name)
-}
-
-/** Says what dissolved sugar does to the volume, such as "adds 62 ml". */
-export function describeAddedMl(sugarG: number) {
-  const ml = dissolvedSugarMl(sugarG)
-  return ml !== null && ml >= 0 && ml < Infinity ? `adds ${formatMl(ml)}` : null
+/** What a dry ingredient is made of, or `null` if this is a liquid. */
+export function drySolute({ name, unit }: Pick<Entry, 'name' | 'unit'>): Solute | null {
+  if (unit !== 'g') return null
+  if (isSugar(name)) return 'sugar'
+  return isAcidPowder(name) ? 'acid' : null
 }
 
 export function formatMl(ml: number) {

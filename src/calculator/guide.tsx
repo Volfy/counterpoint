@@ -15,8 +15,8 @@ export function Guide() {
         <Examples examples={basicExamples} />
         <List>
           <li>
-            Plain amounts are in ml, except for sugar, which is in g. To weigh a liquid, add{' '}
-            <b>g</b>.
+            Plain amounts are in ml, except for sugar and acid powders, which are in g. To weigh a
+            liquid, add <b>g</b>.
           </li>
           <li>
             Sugar and acid are in g/L. Type them after the amount, or click the small line under a
@@ -60,6 +60,10 @@ export function Guide() {
                 <b>1500g</b> or <b>1.5kg</b> instead.
               </li>
               <li>
+                A <b>%</b> is always the ABV, even for an acid solution. Give its acid in g/L, as in{' '}
+                <b>citric solution 30 0 sugar 0 acid 100</b>.
+              </li>
+              <li>
                 You can put commas between the parts if each is followed by a space, as in{' '}
                 <b>gin, 30, 43.1</b>.
               </li>
@@ -85,7 +89,17 @@ export function Guide() {
                 Dry sugar only needs its weight. It adds 0.62 ml per g, and is taken to dissolve
                 completely. Brown sugar counts as pure sugar.
               </li>
-              <li>Honey, powders, leaves and spices cannot be weighed yet.</li>
+              <li>
+                Citric, malic and tartaric acid powders also only need their weight, and add 0.6 ml
+                per g. Type <b>citric acid monohydrate</b> if the packet says so, and the 9% of it that is
+                water is not counted as acid.
+              </li>
+              <li>
+                Honey is weighed like any other liquid. The kinds listed under Typical values work
+                straight away. Others need their ABV and sugar, as the name could also be a honey
+                liqueur.
+              </li>
+              <li>Other powders, leaves and spices cannot be weighed yet.</li>
             </List>
           </Section>
 
@@ -185,8 +199,8 @@ export function Guide() {
                 water, as in a homemade liqueur.
               </li>
               <li>
-                Weighing assumes 20 °C, and that all acid takes up as much space as citric acid. The
-                effect of sugar was measured in water, so strong, sweet liqueurs are less certain.
+                Weighing assumes 20 °C, and that all acids take up as much space as citric acid and
+                count the same, though some taste more sour than others. The effect of sugar was measured in water, so strong, sweet liqueurs are less certain.
               </li>
               <li>
                 <b>Alcohol and water:</b> densities from Lange’s Handbook of Chemistry, as given on{' '}
@@ -205,11 +219,23 @@ export function Guide() {
                 . Syrup ratios are sugar to water by weight.
               </li>
               <li>
-                <b>Acid:</b> citric acid densities from{' '}
+                <b>Acid:</b> densities of citric acid from{' '}
                 <Source href="https://www.engineeringtoolbox.com/density-aqueous-solution-formic-lactic-oxalic-acetic-citric-acid-concentration-d_1953.html">
                   Engineering ToolBox
                 </Source>
+                , malic from{' '}
+                <Source href="https://www.aim.env.uea.ac.uk/aim/accent2/malic-pure.htm">AIM</Source>{' '}
+                and tartaric from{' '}
+                <Source href="https://trc.nist.gov/ThermoML/10.1007/s10765-010-0736-6.html">
+                  Kharat 2010
+                </Source>
                 .
+              </li>
+              <li>
+                <b>Honey:</b> sugar and weight per cup from USDA food data, and acid from its survey
+                of American honeys, as given by the{' '}
+                <Source href="https://bjcp.org/mead/ph_acid.pdf">BJCP</Source>. Honey varies, and its
+                weighed ml can be about 1% low.
               </li>
               <li>
                 <b>Juices:</b> citric acid in fresh juice from{' '}

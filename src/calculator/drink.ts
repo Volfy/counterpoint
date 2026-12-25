@@ -1,12 +1,12 @@
 import { densityOf } from '@/calculations/density'
-import { MAX_G_PER_L, type DrySugar, type Liquid } from '@/calculations/mix'
+import { calculateMix, MAX_G_PER_L, type Liquid } from '@/calculations/mix'
 import {
-  describeAddedMl,
+  drySolute,
   findValueInName,
   formatMl,
   inGrams,
   isAlcoholFree,
-  isDrySugar,
+  isMonohydrate,
   type Entry,
   type Solute,
   type Unit,
@@ -177,6 +177,9 @@ const UNITS = { amount: '', abv: '', sugar: ' g/L', acid: ' g/L' }
 const LABELS = { amount: 'Amount', abv: 'ABV', sugar: 'Sugar', acid: 'Acid' }
 const NUMBER_FIELDS: NumberField[] = ['amount', 'abv', 'sugar', 'acid']
 
+/** The share of water in citric acid monohydrate, from the molar masses 18.02 and 210.14. */
+const MONOHYDRATE_WATER = 18.02 / 210.14
+
 const TOO_MUCH_AT_ONCE = 'No liquid can have this much alcohol, sugar and acid at once'
 
 /**
@@ -198,12 +201,14 @@ export function readRow(row: Entry) {
     return null
   }
 
-  if (isDrySugar(row)) {
-    const sugar: DrySugar = { sugarG: read('amount') }
-    return { ingredient: sugar, amount: sugar.sugarG, errors }
+  const amount = read('amount')
+  const solute = drySolute(row)
+  if (solute === 'sugar') return { ingredient: { sugarG: amount }, amount, errors }
+  if (solute === 'acid') {
+    const waterG = isMonohydrate(row.name) ? (amount ?? 0) * MONOHYDRATE_WATER : 0
+    return { ingredient: { acidG: amount === null ? null : amount - waterG, waterG }, amount, errors }
   }
 
-  const amount = read('amount')
   const liquid: Liquid = {
     volumeMl: amount,
     abvPercent: read('abv'),
@@ -226,7 +231,7 @@ export function readRow(row: Entry) {
 }
 
 /** Said when neither ABV nor sugar is known, as it may be something like basil. */
-const LIQUIDS_ONLY = 'Only liquids and sugar can be weighed so far'
+const LIQUIDS_ONLY = 'Only liquids, sugar and some acid powders can be weighed so far'
 
 /** What has to be filled in before the weight of a liquid can be turned into ml. */
 function missingForMl(row: Entry) {
@@ -265,7 +270,7 @@ function describeIssue(row: Row) {
 function describeMissingSolutes(rows: Row[]) {
   const namesWithout = (field: Solute) =>
     rows
-      .filter((row) => !isDrySugar(row) && row[field].trim() === '' && readRow(row).amount !== 0)
+      .filter((row) => !drySolute(row) && row[field].trim() === '' && readRow(row).amount !== 0)
       // The sugar of a weighed liquid has a line of its own.
       .filter((row) => field === 'acid' || !missingForMl(row).includes(field))
       .map(nameOf)
@@ -314,16 +319,25 @@ export function describeTypical({ sugar, acid, sugarIsTypical, acidIsTypical }: 
   return acidIsTypical ? 'acid typical' : ''
 }
 
+/** Says what a dry ingredient adds, such as "adds 62 ml". Empty until its amount is known. */
+export function describeAdded(row: Entry) {
+  const { ingredient } = readRow(row)
+  const { volumeMl, acidG } = calculateMix([ingredient])
+  if (volumeMl === null) return []
+  const added = [`adds ${formatMl(volumeMl)}`]
+  if (isMonohydrate(row.name) && acidG) added.push(`${Number(acidG.toFixed(1))} g acid`)
+  return added
+}
+
 /** Says how a line was read, such as "Gin, 30 ml, 43.1%". */
 export function describeEntry(entry: Entry) {
   const { name, amount, unit, abv } = entry
   const amountText = amount === '' ? 'no amount' : `${amount} ${unit}`
-  if (isDrySugar(entry)) {
-    const addedMl = describeAddedMl(Number(amount))
+  if (drySolute(entry)) {
     return [
       name,
       amountText,
-      amount !== '' && addedMl,
+      ...describeAdded(entry),
       entry.ignored && `ignoring ${entry.ignored}`,
     ]
       .filter(Boolean)

@@ -12,7 +12,7 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-const entryBox = () => screen.getByRole('textbox', { name: /add a liquid or sugar/i })
+const entryBox = () => screen.getByRole('textbox', { name: /add a liquid, sugar/i })
 const field = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name })
 const undoButton = () => screen.getByRole('button', { name: 'Undo' })
 
@@ -371,6 +371,17 @@ describe('dry sugar', () => {
     expect(field('Sugar, ml').value).toBe('30')
     expect(document.activeElement).toBe(field('Sugar, ml'))
   })
+})
+
+test('acid powder has only an amount to fill in, and makes water sour', async () => {
+  await user.keyboard('water 994{Enter}citric acid 10{Enter}')
+  expect(result()).toMatchObject({
+    values: ['0.0%', '1000.0 ml', '0.0 ml'],
+    perLitre: ['0.0 g/L', '10 g/L'],
+    issues: [],
+  })
+  expect(screen.getByText('adds 6 ml')).toBeTruthy()
+  expect(screen.queryByRole('textbox', { name: 'Citric acid, ABV %' })).toBeNull()
 })
 
 test('a liquid can be weighed, once its sugar is known', async () => {
