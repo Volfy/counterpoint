@@ -490,7 +490,18 @@ describe('uncounted items', () => {
     ['1 pinch', -10, '1 pinch'],
     ['rim', 1, 'rim'],
     ['1/2 slice', 1, '1/2 slice'],
-    ['1.5 g', 1, '1.5 g'],
+    ['1.2 g', 1, '1.3 g'],
+    ['1.2 g', -1, '1.1 g'],
+    ['1.2 g', 10, '2.2 g'],
+    ['1,2 g', 1, '1,3 g'],
+    ['1.9 g', 1, '2.0 g'],
+    ['0.25 g', 1, '0.26 g'],
+    ['0.1 g', -1, '0.1 g'],
+    ['1.2 g', -100, '0.1 g'],
+    ['0 g', -1, '0 g'],
+    ['2-3 leaves', 1, '2-3 leaves'],
+    ['2 – 3 leaves', 1, '2 – 3 leaves'],
+    ['1.5-2 g', 1, '1.5-2 g'],
   ])('an arrow key turns "%s" by %s into "%s"', (text, change, expected) => {
     expect(nudgeCount(text, change)).toBe(expected)
   })

@@ -384,6 +384,16 @@ describe('uncounted items', () => {
     expect(screen.queryByRole('textbox', { name: 'Basil, ABV %' })).toBeNull()
   })
 
+  test('arrow keys change a decimal amount after pressing Don’t count it, and undo', async () => {
+    await user.keyboard('gentian 1.2g{Enter}')
+    await user.click(button('Don’t count Gentian'))
+    await user.click(field('Gentian, amount'))
+    await user.keyboard('{ArrowUp}{ArrowUp}{ArrowDown}')
+    expect(field('Gentian, amount').value).toBe('1.3 g')
+    await user.keyboard('{Meta>}z{/Meta}')
+    expect(field('Gentian, amount').value).toBe('1.2 g')
+  })
+
   test('can be marked with one press, and counted again', async () => {
     await user.keyboard('gin 30 40{Enter}gentian 1.2g{Enter}')
     expect(result().values[0]).toBe('Unknown')

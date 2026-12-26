@@ -189,7 +189,8 @@ export function Guide() {
               </li>
               <li>
                 <Key>↑</Key> and <Key>↓</Key> change an amount by 1, an ABV by 0.5%, sugar by 5 g/L
-                and acid by 1 g/L. Hold <Key>Shift</Key> for ten times as much.
+                and acid by 1 g/L. In an amount that is not counted they change the last digit, so{' '}
+                <b>1.2 g</b> goes to 1.3. Hold <Key>Shift</Key> for ten times as much.
               </li>
               <li>
                 <Key>Enter</Key> in the list takes you back to the box at the top.

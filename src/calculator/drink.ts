@@ -438,9 +438,18 @@ export function nudge(text: string, change: number, max = Infinity) {
   return String(Number(Math.min(max, Math.max(0, value + change)).toFixed(2)))
 }
 
-/** Does the same for the whole number that text such as "10 leaves" starts with, down to 1. */
+/**
+ * Does the same for the number that text such as "10 leaves" or "1.2 g" starts
+ * with. It moves the last digit shown, keeps the decimals so that the step stays
+ * the same, and stops above 0. Ranges and fractions are left alone.
+ */
 export function nudgeCount(text: string, change: number) {
-  return text.replace(/^\d+(?![\d.,/-])/, (count) => String(Math.max(1, Number(count) + change)))
+  return text.replace(/^\d+(?:([.,])(\d+))?(?![\d.,]|\s*[-–/])/, (count, separator = '.', decimals = '') => {
+    const value = Number(count.replace(',', '.'))
+    const step = 10 ** -decimals.length
+    const lowest = Math.min(value, step)
+    return Math.max(lowest, value + change * step).toFixed(decimals.length).replace('.', separator)
+  })
 }
 
 /** Returns null for blank and NaN for anything that is not a usable number. */

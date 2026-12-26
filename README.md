@@ -105,6 +105,7 @@ Edit any name, amount or ABV. The result updates as you type. The boxes for suga
 | --- | --- |
 | ↑ / ↓ in an amount or ABV | Changes the amount by 1 or the ABV by 0.5% |
 | ↑ / ↓ in a sugar or acid | Changes sugar by 5 g/L or acid by 1 g/L |
+| ↑ / ↓ in an amount that is not counted | Changes the last digit, so `8 leaves` goes to 9 and `1.2 g` to 1.3 |
 | Shift + ↑ / ↓ | Changes it by ten times as much |
 | Enter in the list | Goes back to the entry box |
 | ⌘ Z or Ctrl Z | Undoes the last change |
