@@ -5,12 +5,16 @@ export const basicExamples = [
   { type: 'campari 30 25 sugar 250', reads: 'Campari, 30 ml, 25%, sugar 250 g/L' },
   { type: 'sugar 100g', reads: 'Sugar, 100 g, adds 62 ml' },
   { type: 'brandy 300g 40 sugar 0', reads: 'Brandy, 300 g (316.5 ml), 40%, sugar 0 g/L' },
+  { type: 'basil 10 leaves', reads: 'Basil, 10 leaves, not counted' },
 ]
 
 /** Other orders and rarer cases. */
 export const moreExamples = [
   { type: 'honey 20g', reads: 'Honey, 20 g (13.8 ml), 0%, sugar 1175 g/L (typical), acid 8 g/L (typical)' },
   { type: 'citric acid 5', reads: 'Citric acid, 5 g, adds 3 ml' },
+  { type: 'angostura 2 dashes 44.7', reads: 'Angostura, 2 dashes (1.4 ml), 44.7%' },
+  { type: 'lime leaves 3', reads: 'Lime leaves, 3, not counted' },
+  { type: 'tajin rim', reads: 'Tajin, rim, not counted' },
   { type: 'fernet', reads: 'Fernet, no amount, ABV unknown' },
   { type: 'rum 40% 60ml', reads: 'Rum, 60 ml, 40%' },
   { type: '30 ml gin 40%', reads: 'Gin, 30 ml, 40%' },

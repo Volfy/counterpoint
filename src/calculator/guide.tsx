@@ -99,7 +99,52 @@ export function Guide() {
                 straight away. Others need their ABV and sugar, as the name could also be a honey
                 liqueur.
               </li>
-              <li>Other powders, leaves and spices cannot be weighed yet.</li>
+            </List>
+          </Section>
+
+          <Section title="Dashes and things that are not counted">
+            <List>
+              <li>
+                Leaves, peel, sticks, pinches, rims and similar are listed, but left out of the
+                result. Their amount can be any text.
+              </li>
+              <li>
+                Something is not counted when a word like that is in its amount or ends a name of one
+                or two words. An ABV or <b>ml</b> always makes it a liquid, also when you type{' '}
+                <b>30 ml</b> in its amount box later.
+              </li>
+              <li>
+                After a name like that, a plain number up to 10 is a count, as in{' '}
+                <b>lime leaves 3</b>. A larger one could be ml, so <b>orange peel 30</b> stays
+                unknown and the list asks. Add <b>g</b> or a word such as <b>slices</b> to be clear.
+                Leaves, seeds and other small pieces can be more than 10. The list also asks about
+                longer names, and about names like <b>green olives</b> that
+                could be a bottle.
+              </li>
+              <li>
+                If the calculator is not sure, as with <b>gentian 1.2g</b>, the result stays unknown
+                and the list asks. Press <b>Don’t count it</b> to leave it out.
+              </li>
+              <li>
+                If the ABV is blank, the same button is also beside the sugar and acid boxes.
+              </li>
+              <li>
+                Press <b>Not counted</b> under a name to count it after all.
+              </li>
+              <li>
+                Uncounted means small enough to ignore. Muddled fruit adds juice, so add that as a
+                liquid.
+              </li>
+              <li>
+                A dash counts as 0.72 ml. Halves work too, as in <b>1/2 dash</b>. To leave out the
+                little sugar and acid in bitters, type <b>angostura 2 dashes 44.7 sugar 0 acid 0</b>.
+              </li>
+              <li>
+                Other vague amounts, such as a splash or a barspoon, cannot be turned into ml. Shots,
+                parts and tablespoons are too much to ignore, so give those in ml. For
+                water, soda and other liquids at 0%, or if the ABV is blank, the list asks if it is
+                small enough to ignore.
+              </li>
             </List>
           </Section>
 
@@ -154,11 +199,13 @@ export function Guide() {
               </li>
               <li>
                 Press <b>ml</b> or <b>g</b> in an amount box to switch between them. The number stays
-                the same. You can also type the unit there, as in <b>100g</b> or <b>1.5kg</b>.
+                the same. Rows entered in dashes can go back to those too. You can also type the unit
+                there, as in <b>100g</b>, <b>1.5kg</b> or <b>2 dashes</b>.
               </li>
               <li>
                 <Key>↑</Key> and <Key>↓</Key> change an amount by 1, an ABV by 0.5%, sugar by 5 g/L
-                and acid by 1 g/L. Hold <Key>Shift</Key> for ten times as much.
+                and acid by 1 g/L. In an amount that is not counted they change the last digit, so{' '}
+                <b>1.2 g</b> goes to 1.3. Hold <Key>Shift</Key> for ten times as much.
               </li>
               <li>
                 <Key>Enter</Key> in the list takes you back to the box at the top.
@@ -230,6 +277,14 @@ export function Guide() {
                   Kharat 2010
                 </Source>
                 .
+              </li>
+              <li>
+                <b>Dashes:</b> a bartender weighed three bottles of Angostura and got 41 dashes to
+                the ounce, as reported by{' '}
+                <Source href="https://punchdrink.com/articles/whats-in-a-bitters-dash-anyway-dasher-bottles/">
+                  Punch
+                </Source>
+                . Other bottles differ.
               </li>
               <li>
                 <b>Honey:</b> sugar and weight per cup from USDA food data, and acid from its survey

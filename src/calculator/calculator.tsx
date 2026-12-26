@@ -1,7 +1,6 @@
 import { Redo2, Undo2, X } from 'lucide-react'
 import { useEffect, useReducer, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { calculateMix } from '@/calculations/mix'
 import { MixResult, MixSummary } from '@/components/mix-result'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -17,7 +16,10 @@ import {
   emptyDrink,
   FIELD_MAX,
   hasUnusualAbv,
+  mixOf,
   nudge,
+  nudgeCount,
+  questionFor,
   readRow,
   type DrinkAction,
   type Field,
@@ -38,6 +40,8 @@ const ginSour = ['Gin 60 40', 'Lemon juice 22.5', '1:1 syrup 22.5', 'Melted ice 
 /** What one press of an arrow key adds or takes away. Shift makes it ten times that. */
 const STEP: Record<NumberField, number> = { amount: 1, abv: 0.5, sugar: 5, acid: 1 }
 
+const UNIT_NAMES: Record<Unit, string> = { ml: 'ml', g: 'g', dash: 'dashes' }
+
 export function Calculator() {
   const [drink, dispatch] = useReducer(drinkReducer, emptyDrink)
   const [line, setLine] = useState('')
@@ -53,8 +57,9 @@ export function Calculator() {
   const canUndo = drink.past.length > 0
   const canRedo = drink.future.length > 0
 
-  const mix = calculateMix(drink.rows.map((row) => readRow(row).ingredient))
+  const mix = mixOf(drink.rows)
   const issues = describeIssues(drink.rows)
+  const uncounted = drink.rows.filter((row) => !row.isCounted).map((row) => row.name)
 
   /**
    * Keeps typing useful after a change: the focused number is selected again so
@@ -122,7 +127,7 @@ export function Calculator() {
 
       <div className="mt-6 grid grid-cols-1 items-start gap-x-10 md:grid-cols-[1fr_15rem]">
         <div className="sticky top-0 z-10 -mx-4 mb-4 border-b bg-background px-4 py-3 md:hidden">
-          <MixSummary mix={mix} issues={issues} />
+          <MixSummary mix={mix} issues={issues} uncounted={uncounted} />
         </div>
 
         <div className="min-w-0">
@@ -164,10 +169,12 @@ export function Calculator() {
                     isOpen={row.id === openId}
                     // Half-typed names and numbers are not worth a remark yet.
                     suggestTypical={
+                      row.isCounted &&
                       hasUnusualAbv(row) &&
                       drink.editing !== `${row.id} name` &&
                       drink.editing !== `${row.id} abv`
                     }
+                    question={drink.editing?.startsWith(`${row.id} `) ? '' : questionFor(row)}
                     onToggle={() => setOpenId(row.id === openId ? null : row.id)}
                     // Another row may have just been opened, so only ever close this one.
                     onLeave={() => setOpenId((id) => (id === row.id ? null : id))}
@@ -179,7 +186,12 @@ export function Calculator() {
                     onFinishEditing={() => dispatch({ type: 'finishEditing' })}
                     onSetUnit={(unit) => {
                       dispatch({ type: 'setUnit', id: row.id, unit })
-                      setAnnouncement(`${row.name} is in ${unit}`)
+                      setAnnouncement(`${row.name} is in ${UNIT_NAMES[unit]}`)
+                    }}
+                    onSetCounted={(isCounted) => {
+                      dispatch({ type: 'setCounted', id: row.id, isCounted })
+                      setOpenId(null)
+                      setAnnouncement(`${row.name} is ${isCounted ? '' : 'not '}counted`)
                     }}
                     onUseTypical={() => {
                       dispatchAndRefocus({ type: 'useTypical', id: row.id })
@@ -234,7 +246,7 @@ export function Calculator() {
         </div>
 
         <div className="sticky top-6 hidden md:block">
-          <MixResult mix={mix} issues={issues} />
+          <MixResult mix={mix} issues={issues} uncounted={uncounted} />
         </div>
       </div>
 
@@ -272,6 +284,16 @@ function useIsMouseDown() {
   return isMouseDown
 }
 
+/**
+ * Follows a value, but not in the middle of a click. For lines that move the rows below
+ * when they come or go, which would make a click miss.
+ */
+function useBetweenClicks<T extends boolean | string>(value: T, isMouseDown: boolean) {
+  const [shown, setShown] = useState(value)
+  if (shown !== value && !isMouseDown) setShown(value)
+  return shown
+}
+
 type HistoryButtonProps = { onClick: () => void; disabled: boolean; children: React.ReactNode }
 
 function HistoryButton(props: HistoryButtonProps) {
@@ -292,12 +314,15 @@ type LiquidRowProps = {
   isOpen: boolean
   /** Whether to point out that this normally has no alcohol. */
   suggestTypical: boolean
+  /** What to ask when this may be better left out, or empty. */
+  question: string
   isMouseDown: boolean
   onToggle: () => void
   /** Called after clicking or tabbing away from sugar and acid. */
   onLeave: () => void
   onUseTypical: () => void
   onSetUnit: (unit: Unit) => void
+  onSetCounted: (isCounted: boolean) => void
   onEdit: (field: Field, value: string) => void
   onNudge: (field: Field, value: string) => void
   onFinishEditing: () => void
@@ -309,11 +334,13 @@ function LiquidRow({
   row,
   isOpen,
   suggestTypical,
+  question,
   isMouseDown,
   onToggle,
   onLeave,
   onUseTypical,
   onSetUnit,
+  onSetCounted,
   onEdit,
   onNudge,
   onFinishEditing,
@@ -322,15 +349,13 @@ function LiquidRow({
 }: LiquidRowProps) {
   const { errors } = readRow(row)
   const solute = drySolute(row)
-  const otherUnit = row.unit === 'g' ? 'ml' : 'g'
-  const errorText = Object.values(errors).join('. ')
+  const nextUnit = row.unit === 'ml' ? 'g' : row.unit === 'g' && row.hasDashes ? 'dash' : 'ml'
+  const errorText = row.isCounted ? Object.values(errors).join('. ') : ''
   const sugarRef = useRef<HTMLInputElement>(null)
   /** The name the 0% remark was dismissed for, so that a new name can bring it back. */
   const [dismissedName, setDismissedName] = useState<string | null>(null)
-  const wantsRemark = suggestTypical && row.name !== dismissedName
-  // The remark moves the rows below, so it neither comes nor goes in the middle of a click.
-  const [showsRemark, setShowsRemark] = useState(wantsRemark)
-  if (showsRemark !== wantsRemark && !isMouseDown) setShowsRemark(wantsRemark)
+  const showsRemark = useBetweenClicks(suggestTypical && row.name !== dismissedName, isMouseDown)
+  const shownQuestion = useBetweenClicks(question, isMouseDown)
   const toggleRef = useRef<HTMLButtonElement>(null)
   const boxesRef = useRef<HTMLDivElement>(null)
   const errorId = `error-${row.id}`
@@ -373,11 +398,29 @@ function LiquidRow({
         if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
         event.preventDefault()
         const size = STEP[name] * (event.shiftKey ? 10 : 1)
-        const value = nudge(row[name], event.key === 'ArrowUp' ? size : -size, FIELD_MAX[name])
+        const change = event.key === 'ArrowUp' ? size : -size
+        const value = row.isCounted
+          ? nudge(row[name], change, FIELD_MAX[name])
+          : nudgeCount(row[name], change)
         if (value !== row[name]) onNudge(name, value)
       },
     }
   }
+
+  const dontCount = (
+    <Button
+      variant="ghost"
+      className="h-11 px-2 text-sm text-foreground underline underline-offset-4"
+      aria-label={`Don’t count ${label}`}
+      onClick={() => {
+        // This button goes away. The small line stays, or for sugar only appears now.
+        flushSync(() => onSetCounted(false))
+        toggleRef.current?.focus()
+      }}
+    >
+      Don’t count it
+    </Button>
+  )
 
   function remove(event: React.MouseEvent<HTMLElement>) {
     // Keep keyboard users in the list instead of losing their place.
@@ -407,36 +450,58 @@ function LiquidRow({
               ref={toggleRef}
               type="button"
               className="min-h-7 rounded-md px-2.5 pb-1 text-left text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-expanded:text-foreground"
-              aria-expanded={isOpen}
-              aria-label={`${label}: ${[summary, typical].filter(Boolean).join(', ')}. Change`}
-              onClick={onToggle}
+              aria-expanded={row.isCounted ? isOpen : undefined}
+              aria-label={
+                row.isCounted
+                  ? `${label}: ${[summary, typical].filter(Boolean).join(', ')}. Change`
+                  : `${label} is not counted. Count it`
+              }
+              onClick={row.isCounted ? onToggle : () => onSetCounted(true)}
             >
-              {summary}
+              {row.isCounted ? (
+                summary
+              ) : (
+                <span className="underline decoration-dotted underline-offset-4">Not counted</span>
+              )}
               {/* A phone has no room for this, but shows it once open. */}
-              {typical && !isOpen && <span className="max-sm:hidden"> · {typical}</span>}
+              {row.isCounted && typical && !isOpen && <span className="max-sm:hidden"> · {typical}</span>}
             </button>
           )}
         </div>
-        <div className="relative">
+        {row.isCounted ? (
+          <>
+            <div className="relative">
+              <Input
+                {...numberField('amount')}
+                aria-label={`${label}, ${UNIT_NAMES[row.unit]}`}
+                className={`${numberField('amount').className} w-20 ${row.unit === 'dash' ? 'pr-11' : 'pr-6.5'} pl-0.5 sm:w-24`}
+              />
+              {/* A phone's number keypad has no letters to type a unit with. */}
+              <button
+                type="button"
+                className="absolute inset-y-0 right-0 min-w-6.5 rounded-r-md px-1 text-sm underline decoration-dotted underline-offset-4 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+                aria-label={`${label} is in ${UNIT_NAMES[row.unit]}. Change to ${UNIT_NAMES[nextUnit]}`}
+                onClick={() => onSetUnit(nextUnit)}
+              >
+                {row.unit}
+              </button>
+            </div>
+            {solute ? (
+              <span className="w-15 sm:w-18" />
+            ) : (
+              <Input {...numberField('abv')} aria-label={`${label}, ABV %`} />
+            )}
+          </>
+        ) : (
           <Input
             {...numberField('amount')}
-            aria-label={`${label}, ${row.unit}`}
-            className={`${numberField('amount').className} w-20 pr-6.5 pl-0.5 sm:w-24`}
+            inputMode="text"
+            placeholder="any amount"
+            aria-label={`${label}, amount`}
+            aria-invalid={false}
+            aria-describedby={undefined}
+            className="h-11 w-36.5 bg-card px-2 text-right text-foreground sm:w-44 md:text-base"
           />
-          {/* A phone's number keypad has no letters to type a unit with. */}
-          <button
-            type="button"
-            className="absolute inset-y-0 right-0 w-6.5 rounded-r-md text-sm underline decoration-dotted underline-offset-4 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
-            aria-label={`${label} is in ${row.unit}. Change to ${otherUnit}`}
-            onClick={() => onSetUnit(otherUnit)}
-          >
-            {row.unit}
-          </button>
-        </div>
-        {solute ? (
-          <span className="w-15 sm:w-18" />
-        ) : (
-          <Input {...numberField('abv')} aria-label={`${label}, ABV %`} />
         )}
         <Button
           variant="ghost"
@@ -448,7 +513,7 @@ function LiquidRow({
           <X />
         </Button>
       </div>
-      {isOpen && !solute && (
+      {isOpen && row.isCounted && !solute && (
         <div
           ref={boxesRef}
           className="flex flex-wrap items-center gap-x-2 pt-1 pb-1.5 text-sm text-muted-foreground"
@@ -482,7 +547,15 @@ function LiquidRow({
             </Button>
           )}
           {typical && <span>· {typical}</span>}
+          {/* An ABV means it is a liquid. The question below has the same button. */}
+          {row.abv.trim() === '' && !shownQuestion && dontCount}
         </div>
+      )}
+      {shownQuestion && (
+        <p className="flex flex-wrap items-center text-sm">
+          {shownQuestion}
+          {dontCount}
+        </p>
       )}
       {showsRemark && (
         <p className="flex flex-wrap items-center text-sm">

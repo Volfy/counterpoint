@@ -1,10 +1,15 @@
 import { typicalFor } from './typical.ts'
+import { parseNamedAmount, VAGUE_MEASURES } from './uncounted.ts'
 
 /** Values are kept as typed, so unfinished or impossible ones can be shown and fixed. */
 export type Entry = {
   name: string
   amount: string
   unit: Unit
+  /** False for things such as leaves and rims. Their amount can be any text. */
+  isCounted: boolean
+  /** True once it has been in dashes, so that the unit can be changed back to them. */
+  hasDashes: boolean
   abv: string
   /** True until someone gives or clears the ABV. Until then it follows the name: 0% or blank. */
   abvIsDefault: boolean
@@ -20,7 +25,7 @@ export type Entry = {
   ignored?: string
 }
 
-export type Unit = 'ml' | 'g'
+export type Unit = 'ml' | 'g' | 'dash'
 
 export type Solute = 'sugar' | 'acid'
 
@@ -35,6 +40,46 @@ const SUGAR_KINDS = new Set(
   ),
 )
 
+/** Reads a line about anything. Returns null when there is nothing to add. */
+export function parseEntry(line: string): Entry | null {
+  const named = parseNamedAmount(inGrams(line))
+  if (named) {
+    const { name, amount } = named
+    // A pinch or a rim of sugar is small enough to leave out, but "sugar 4 pieces" is not.
+    const isTooMuch = usualUnit(name) === 'g' && !/^(\S+ )?(pinch(es)?|grinds?|dash(es)?|rim|garnish)$/i.test(amount)
+    return { ...parseCounted(name)!, unit: isTooMuch ? 'g' : 'ml', amount, isCounted: isTooMuch }
+  }
+  return parseMeasure(line) ?? parseCounted(line)
+}
+
+const MEASURE = new RegExp(
+  // "1 1/2", "1/2", "2-3" or "2". In "Absinth 66 1/2 dash", 66 belongs to the name.
+  '(?<![\\d.,/–-])((?:1?\\d\\s+)?\\d+/\\d+|\\d+[–-]\\d+|\\d+(?:[.,]\\d+)?|[.,]\\d+)' +
+    `\\s*(dash(?:es)?|${[...VAGUE_MEASURES].join('|')})(?:\\s+of)?(?=[\\s,]|$)`,
+  'i',
+)
+/** "a dash of campari", "campari dash" or "campari dash 25". */
+const ONE_MEASURE =
+  /^\s*(?:an?\s+)?(dash|splash|barspoon|squeeze)\s+of(?=\s+\S)|(?<=\S\s+)(dash|splash|barspoon|squeeze)(?=\s*$|\s+[\d.,]+%?(?:\s|$))/i
+
+/** Reads dashes and splashes as if they were 1 ml, and then puts them back. */
+function parseMeasure(line: string): Entry | null {
+  const [, count, counted] = line.match(MEASURE) ?? []
+  const [, first, last] = (!count && line.match(ONE_MEASURE)) || []
+  const measure = counted ?? first ?? last
+  if (!measure) return null
+
+  const inMl = line.replace(count ? MEASURE : ONE_MEASURE, '1ml')
+  const entry = /^\s*\S+\s*$/.test(inMl) ? null : parseCounted(inMl)
+  // In "gin 2 dashes orange peel" it is not where an amount can be.
+  if (entry?.amount !== '1' || /(^|\s)1ml\b/.test(entry.name)) return null
+
+  if (/^dash/i.test(measure)) {
+    return { ...entry, amount: count?.replace(',', '.') ?? '1', unit: 'dash', hasDashes: true }
+  }
+  return { ...entry, amount: count ? `${count} ${measure}` : measure }
+}
+
 /**
  * Reads a line such as "gin 30 43.1" as a name, an amount and an ABV. A plain amount
  * is in ml, except for sugar and acid powders, which are in g.
@@ -45,9 +90,8 @@ const SUGAR_KINDS = new Set(
  *
  * Sugar and acid in g/L can follow, as in "campari 30 25 sugar 250" or
  * "campari 30 25 250 sugar". The ABV can also come after them.
- * Returns null when there is nothing to add.
  */
-export function parseEntry(line: string): Entry | null {
+function parseCounted(line: string): Entry | null {
   const allWords = inGrams(line)
     .trim()
     // Join "30 ml" into "30ml" so each value is one word.
@@ -63,6 +107,8 @@ export function parseEntry(line: string): Entry | null {
     name: name[0].toUpperCase() + name.slice(1),
     amount: amount?.text ?? '',
     unit: readUnit(amount, name),
+    isCounted: true,
+    hasDashes: false,
   }
 
   if (drySolute(named)) {
@@ -117,6 +163,11 @@ export function inGrams(text: string) {
 
 function readUnit(amount: Value | null, name: string): Unit {
   if (amount?.unit === 'ml' || amount?.unit === 'g') return amount.unit
+  return usualUnit(name)
+}
+
+/** What a plain number means for this name. */
+export function usualUnit(name: string): Unit {
   return isPlainSugar(name) || isAcidPowder(name) ? 'g' : 'ml'
 }
 
@@ -298,7 +349,7 @@ export function isAlcoholFree(name: string) {
 
 /** An amount, or sugar or acid, left in a name because the line could not be read, such as "300g". */
 export function findValueInName(name: string) {
-  return name.match(/(?:^|\s)(-?[\d.,]*\d(?:ml|g)|(?:sugar|acid) [\d.,]*\d(?:g\/l)?)(?=[\s,]|$)/i)?.[1] ?? null
+  return name.match(/(?:^|\s)(-?[\d.,]*\d(?:ml|g|%)|(?:sugar|acid) [\d.,]*\d(?:g\/l)?)(?=[\s,]|$)/i)?.[1] ?? null
 }
 
 /** What a dry ingredient is made of, or `null` if this is a liquid. */
