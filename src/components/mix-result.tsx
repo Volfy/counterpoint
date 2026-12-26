@@ -57,8 +57,8 @@ function Solute({ label, perLitre, total, mix }: SoluteProps) {
   )
 }
 
-/** The main results in a strip for narrow screens, which keeps to one line of issues. */
-export function MixSummary({ mix, issues = [] }: MixResultProps) {
+/** The main results in a strip for narrow screens, with one line for issues and one for what is left out. */
+export function MixSummary({ mix, issues = [], uncounted = [] }: MixResultProps) {
   return (
     <section aria-label="Result">
       <dl className="flex flex-wrap items-end justify-between gap-x-2 gap-y-1 whitespace-nowrap max-[22rem]:text-sm max-[22rem]:tracking-tight">
@@ -83,6 +83,11 @@ export function MixSummary({ mix, issues = [] }: MixResultProps) {
         <p className="mt-1 flex text-sm">
           <span className="truncate">{issues[0]}</span>
           {issues.length > 1 && <span className="shrink-0">, and {issues.length - 1} more</span>}
+        </p>
+      )}
+      {uncounted.length > 0 && (
+        <p className="mt-1 truncate text-sm text-muted-foreground">
+          Not counted: {uncounted.join(', ')}
         </p>
       )}
     </section>

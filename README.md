@@ -74,11 +74,12 @@ Type a name, an amount and an ABV, then press Enter. Only the name is needed. Th
 
 - Leaves, peel, sticks, pinches, rims and similar are listed, but left out of the result. Their amount can be any text.
 - Something is not counted when a word like that is in its amount or ends its name. An ABV or `ml` always makes it a liquid.
+- After a name like that, a plain number up to 10 is a count, as in `lime leaves 3`. A larger one could be ml, so `orange peel 30` stays unknown and the list asks. Add `g` or a word such as `leaves` to be clear.
 - If the calculator is not sure, as with `gentian 1.2g`, the result stays unknown and the list asks. Press **Don't count it** to leave it out.
 - If the ABV is blank, the same button is also beside the sugar and acid boxes.
 - Press **Not counted** under a name to count it after all.
 - Uncounted means small enough to ignore. Muddled fruit adds juice, so add that as a liquid.
-- A dash counts as 0.72 ml. Other vague amounts, such as a splash or a barspoon, cannot be turned into ml.
+- A dash counts as 0.72 ml. Other vague amounts, such as a splash or a barspoon, cannot be turned into ml. For water, soda and other liquids at 0%, or if the ABV is blank, the list asks if it is small enough to ignore.
 
 ### Typical values
 

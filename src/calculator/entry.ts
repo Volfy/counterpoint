@@ -47,14 +47,29 @@ export function parseEntry(line: string): Entry | null {
     const { name, amount, isUncounted } = named
     return { ...parseCounted(name)!, unit: 'ml', amount, isCounted: !isUncounted }
   }
-  // Read dashes as if they were ml, and then put the unit back.
-  const inMl = line
-    .replace(/(\d)\s*dash(?:es)?(?:\s+of)?(?=[\s,]|$)/i, '$1ml')
-    .replace(/^\s*(?:a\s+)?dash\s+of(?=\s+\S)/i, '1ml')
-    .replace(/(?<=\S\s+)dash\s*$/i, '1ml')
-  if (inMl === line || /^\s*\S+\s*$/.test(inMl)) return parseCounted(line)
+  return parseDashes(line) ?? parseCounted(line)
+}
+
+const DASHES =
+  /(?<![\d.,/–-])((?:\d\s+)?\d+\/\d+|\d+[–-]\d+|\d+(?:[.,]\d+)?|[.,]\d+)\s*dash(?:es)?(?:\s+of)?(?=[\s,]|$)/i
+const ONE_DASH = /^\s*(?:a\s+)?dash\s+of(?=\s+\S)|(?<=\S\s+)dash\s*$/i
+
+/** Reads the line as if the dashes were 1 ml, and then puts them back. */
+function parseDashes(line: string): Entry | null {
+  const count = line.match(DASHES)?.[1]
+  const inMl = line.replace(count ? DASHES : ONE_DASH, '1ml')
+  if (inMl === line || /^\s*\S+\s*$/.test(inMl)) return null
   const entry = parseCounted(inMl)
-  return entry && { ...entry, unit: 'dash', hasDashes: true }
+  // In "gin 2 dashes orange peel" they are not where an amount can be.
+  if (entry?.amount !== '1' || /(^|\s)1ml\b/.test(entry.name)) return null
+  return { ...entry, amount: count ? fromFraction(count) : '1', unit: 'dash', hasDashes: true }
+}
+
+/** Turns "1/2" and "1 1/2" into "0.5" and "1.5", and leaves anything else as typed. */
+function fromFraction(text: string) {
+  const [, whole = '0', top, bottom] = text.match(/^(?:(\d)\s+)?(\d+)\/(\d+)$/) ?? []
+  if (!top || Number(bottom) === 0) return text.replace(',', '.')
+  return String(Number((Number(whole) + Number(top) / Number(bottom)).toFixed(2)))
 }
 
 /**
@@ -321,7 +336,7 @@ export function isAlcoholFree(name: string) {
 
 /** An amount, or sugar or acid, left in a name because the line could not be read, such as "300g". */
 export function findValueInName(name: string) {
-  return name.match(/(?:^|\s)(-?[\d.,]*\d(?:ml|g)|(?:sugar|acid) [\d.,]*\d(?:g\/l)?)(?=[\s,]|$)/i)?.[1] ?? null
+  return name.match(/(?:^|\s)(-?[\d.,]*\d(?:ml|g|%)|(?:sugar|acid) [\d.,]*\d(?:g\/l)?)(?=[\s,]|$)/i)?.[1] ?? null
 }
 
 /** What a dry ingredient is made of, or `null` if this is a liquid. */

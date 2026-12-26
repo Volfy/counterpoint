@@ -12,6 +12,7 @@ import {
   type Unit,
 } from './entry.ts'
 import { typicalFor } from './typical.ts'
+import { soundsSolid } from './uncounted.ts'
 
 export type Row = Entry & { id: number }
 
@@ -151,7 +152,7 @@ function editRow(row: Row, field: Field, value: string): Row {
 
 /** Typing "100g", "1.5kg", "30 ml" or "2 dashes" as an amount changes the unit too. */
 function splitUnit(text: string, row: Row) {
-  const [, amount, typed] = inGrams(text).match(/^(.*\d.*?)\s*(ml|g|dash)(?:es)?\s*$/i) ?? []
+  const [, amount, typed] = inGrams(text).match(/^(.*\d[.,]?)\s*(ml|g|dash(?=es|\s*$))(?:es)?\s*$/i) ?? []
   if (!typed) return null
   const unit = typed.toLowerCase() as Unit
   return { amount, unit, hasDashes: row.hasDashes || unit === 'dash' }
@@ -161,7 +162,9 @@ function splitUnit(text: string, row: Row) {
 function withCounted(row: Row, isCounted: boolean): Row {
   if (isCounted) return { ...row, isCounted, ...splitUnit(row.amount, row) }
   const isNumber = Number.isFinite(parseNumber(row.amount) ?? NaN)
-  const amount = isNumber ? `${row.amount.trim()} ${unitText(row)}` : row.amount
+  // "Cloves 3" only had ml because a plain number does.
+  const isCount = row.unit === 'ml' && soundsSolid(row.name)
+  const amount = isNumber && !isCount ? `${row.amount.trim()} ${unitText(row)}` : row.amount
   return { ...row, isCounted, amount, unit: 'ml' }
 }
 
@@ -270,12 +273,19 @@ export function mixOf(rows: Row[]) {
   return calculateMix(rows.filter((row) => row.isCounted).map((row) => readRow(row).ingredient))
 }
 
-/** Whether a row may not be a liquid at all, such as "gentian 1.2g", so that it is worth asking. */
-export function mayNotBeLiquid(row: Entry) {
-  if (!row.isCounted || drySolute(row)) return false
-  const { amount } = readRow(row)
-  const hasLiquidAmount = row.unit === 'ml' && amount !== null
-  return !hasLiquidAmount && row.abv.trim() === '' && row.sugar.trim() === ''
+/**
+ * What to ask about a row that may be better left out, such as "gentian 1.2g" or
+ * "soda 1 splash". Empty when there is no reason to ask, as leaving it out can hide alcohol.
+ */
+export function questionFor(row: Entry) {
+  if (!row.isCounted || drySolute(row) || findValueInName(row.name)) return ''
+  const hasNoAbv = row.abv.trim() === ''
+  const isVague = row.unit !== 'dash' && /[a-z]/i.test(row.amount)
+  if (isVague && (hasNoAbv || parseNumber(row.abv) === 0)) return 'Small enough to ignore?'
+
+  const isWeighed = row.unit === 'g' && row.amount.trim() !== ''
+  const mayBeSolid = hasNoAbv && row.sugar.trim() === '' && (isWeighed || soundsSolid(row.name))
+  return mayBeSolid ? 'Not a liquid?' : ''
 }
 
 /** What has to be filled in before the weight of a liquid can be turned into ml. */
@@ -380,7 +390,7 @@ export function describeEntry(entry: Entry) {
   const { name, amount, abv } = entry
   if (!entry.isCounted) return [name, amount, 'not counted'].filter(Boolean).join(', ')
   const isText = Number.isNaN(parseNumber(amount))
-  const amountText = amount === '' ? 'no amount' : isText ? amount : `${amount} ${unitText(entry)}`
+  const amountText = amount === '' ? 'no amount' : isText && entry.unit !== 'dash' ? amount : `${amount} ${unitText(entry)}`
   if (drySolute(entry)) {
     return [
       name,

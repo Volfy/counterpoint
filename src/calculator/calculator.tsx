@@ -16,10 +16,10 @@ import {
   emptyDrink,
   FIELD_MAX,
   hasUnusualAbv,
-  mayNotBeLiquid,
   mixOf,
   nudge,
   nudgeCount,
+  questionFor,
   readRow,
   type DrinkAction,
   type Field,
@@ -127,7 +127,7 @@ export function Calculator() {
 
       <div className="mt-6 grid grid-cols-1 items-start gap-x-10 md:grid-cols-[1fr_15rem]">
         <div className="sticky top-0 z-10 -mx-4 mb-4 border-b bg-background px-4 py-3 md:hidden">
-          <MixSummary mix={mix} issues={issues} />
+          <MixSummary mix={mix} issues={issues} uncounted={uncounted} />
         </div>
 
         <div className="min-w-0">
@@ -174,7 +174,7 @@ export function Calculator() {
                       drink.editing !== `${row.id} name` &&
                       drink.editing !== `${row.id} abv`
                     }
-                    askIfLiquid={mayNotBeLiquid(row) && !drink.editing?.startsWith(`${row.id} `)}
+                    question={drink.editing?.startsWith(`${row.id} `) ? '' : questionFor(row)}
                     onToggle={() => setOpenId(row.id === openId ? null : row.id)}
                     // Another row may have just been opened, so only ever close this one.
                     onLeave={() => setOpenId((id) => (id === row.id ? null : id))}
@@ -288,7 +288,7 @@ function useIsMouseDown() {
  * Follows a value, but not in the middle of a click. For lines that move the rows below
  * when they come or go, which would make a click miss.
  */
-function useBetweenClicks(value: boolean, isMouseDown: boolean) {
+function useBetweenClicks<T extends boolean | string>(value: T, isMouseDown: boolean) {
   const [shown, setShown] = useState(value)
   if (shown !== value && !isMouseDown) setShown(value)
   return shown
@@ -314,8 +314,8 @@ type LiquidRowProps = {
   isOpen: boolean
   /** Whether to point out that this normally has no alcohol. */
   suggestTypical: boolean
-  /** Whether to ask if this is a liquid at all. */
-  askIfLiquid: boolean
+  /** What to ask when this may be better left out, or empty. */
+  question: string
   isMouseDown: boolean
   onToggle: () => void
   /** Called after clicking or tabbing away from sugar and acid. */
@@ -334,7 +334,7 @@ function LiquidRow({
   row,
   isOpen,
   suggestTypical,
-  askIfLiquid,
+  question,
   isMouseDown,
   onToggle,
   onLeave,
@@ -355,7 +355,7 @@ function LiquidRow({
   /** The name the 0% remark was dismissed for, so that a new name can bring it back. */
   const [dismissedName, setDismissedName] = useState<string | null>(null)
   const showsRemark = useBetweenClicks(suggestTypical && row.name !== dismissedName, isMouseDown)
-  const asksIfLiquid = useBetweenClicks(askIfLiquid, isMouseDown)
+  const shownQuestion = useBetweenClicks(question, isMouseDown)
   const toggleRef = useRef<HTMLButtonElement>(null)
   const boxesRef = useRef<HTMLDivElement>(null)
   const errorId = `error-${row.id}`
@@ -548,12 +548,12 @@ function LiquidRow({
           )}
           {typical && <span>· {typical}</span>}
           {/* An ABV means it is a liquid. The question below has the same button. */}
-          {row.abv.trim() === '' && !asksIfLiquid && dontCount}
+          {row.abv.trim() === '' && !shownQuestion && dontCount}
         </div>
       )}
-      {asksIfLiquid && (
+      {shownQuestion && (
         <p className="flex flex-wrap items-center text-sm">
-          Not a liquid?
+          {shownQuestion}
           {dontCount}
         </p>
       )}

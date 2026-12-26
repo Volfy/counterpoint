@@ -113,6 +113,11 @@ export function Guide() {
                 ABV or <b>ml</b> always makes it a liquid.
               </li>
               <li>
+                After a name like that, a plain number up to 10 is a count, as in{' '}
+                <b>lime leaves 3</b>. A larger one could be ml, so <b>orange peel 30</b> stays
+                unknown and the list asks. Add <b>g</b> or a word such as <b>leaves</b> to be clear.
+              </li>
+              <li>
                 If the calculator is not sure, as with <b>gentian 1.2g</b>, the result stays unknown
                 and the list asks. Press <b>Don’t count it</b> to leave it out.
               </li>

@@ -377,7 +377,8 @@ describe('uncounted items', () => {
   test('are listed but left out of the result', async () => {
     await user.keyboard('gin 30 40{Enter}basil 10 leaves{Enter}')
     expect(result()).toMatchObject({ values: ['40.0%', '30.0 ml', '12.0 ml'], issues: [] })
-    expect(screen.getByText('Not counted: Basil')).toBeTruthy()
+    // Both in the panel and in the strip for phones.
+    expect(screen.getAllByText('Not counted: Basil')).toHaveLength(2)
     await user.click(field('Basil, amount'))
     await user.keyboard('{ArrowUp}')
     expect(field('Basil, amount').value).toBe('11 leaves')
@@ -407,11 +408,20 @@ describe('uncounted items', () => {
   })
 
   test('are not asked about while the row is being changed', async () => {
-    await user.keyboard('campari 30{Enter}')
-    await user.clear(field('Campari, ml'))
+    await user.keyboard('gentian 1.2g{Enter}')
+    await user.click(field('Gentian, g'))
+    await user.keyboard('1.5')
     expect(screen.queryByText(/^Not a liquid\?/)).toBeNull()
     await user.tab()
     expect(screen.getByText(/^Not a liquid\?/)).toBeTruthy()
+  })
+
+  test('can be a splash of something without alcohol', async () => {
+    await user.keyboard('gin 30 40{Enter}soda 1 splash{Enter}')
+    expect(result().values[0]).toBe('Unknown')
+    expect(screen.getByText(/^Small enough to ignore\?/)).toBeTruthy()
+    await user.click(button('Don’t count Soda'))
+    expect(result().values[0]).toBe('40.0%')
   })
 })
 

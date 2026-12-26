@@ -5,7 +5,7 @@ import {
   describeTypical,
   describeIssues,
   describeWeighedMl,
-  mayNotBeLiquid,
+  questionFor,
   mixOf as mixOfRows,
   nudgeCount,
   describeSolutes,
@@ -470,19 +470,40 @@ describe('uncounted items', () => {
   })
 
   test.each([
-    ['gentian 1.2g', true],
-    ['campari 1 splash', true],
-    ['cayenne 1 dash', true],
-    ['fernet', true],
-    ['campari 30', false],
-    ['campari 30g 25', false],
-    ['campari 30g sugar 250', false],
-    ['basil 10 leaves', false],
-    ['sugar 100g', false],
-    ['sugar', false],
-    ['citric acid 5', false],
-  ])('whether "%s" may not be a liquid is %s', (line, expected) => {
-    expect(mayNotBeLiquid(row(line))).toBe(expected)
+    ['gentian 1.2g', 'Not a liquid?'],
+    ['three olives 45', 'Not a liquid?'],
+    ['cherry 1', 'Not a liquid?'],
+    ['30 ml orange peel', 'Not a liquid?'],
+    ['campari 1 splash', 'Small enough to ignore?'],
+    ['soda 1 splash', 'Small enough to ignore?'],
+    ['honey 1 tsp', 'Small enough to ignore?'],
+    ['fernet', ''],
+    ['angostura 2 dashes', ''],
+    ['angostura 2-3 dashes', ''],
+    ['gin 30ml 40% orange peel', ''],
+    ['campari 30', ''],
+    ['campari 30g 25', ''],
+    ['campari 30g sugar 250', ''],
+    ['basil 10 leaves', ''],
+    ['sugar 100g', ''],
+    ['sugar', ''],
+    ['citric acid 5', ''],
+  ])('"%s" asks "%s"', (line, expected) => {
+    expect(questionFor(row(line))).toBe(expected)
+  })
+
+  test('are not asked about once they have an ABV', () => {
+    expect(questionFor({ ...row('campari 1 splash'), abv: '25' })).toBe('')
+  })
+
+  test.each([
+    ['mint 1 sprig', '1 sprig'],
+    ['cloves 3', '3'],
+    ['tea leaves 10 g', '10 g'],
+  ])('"%s" keeps its amount when counted and not counted again', (line, expected) => {
+    const setCounted = (isCounted: boolean): DrinkAction => ({ type: 'setCounted', id: 1, isCounted })
+    const drink = run({ type: 'add', entries: [parseEntry(line)!] }, setCounted(true), setCounted(false))
+    expect(drink.rows[0].amount).toBe(expected)
   })
 
   test.each([
