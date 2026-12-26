@@ -7,6 +7,7 @@ import {
   inGrams,
   isAlcoholFree,
   isMonohydrate,
+  usualUnit,
   type Entry,
   type Solute,
   type Unit,
@@ -96,7 +97,12 @@ export function drinkReducer(drink: Drink, action: DrinkAction): Drink {
         editing: null,
       }
     case 'finishEditing':
-      return { ...drink, past: pastWithoutNoChange(drink), editing: null }
+      return {
+        ...drink,
+        rows: drink.rows.map((row) => (drink.editing === `${row.id} amount` ? withMlCounted(row) : row)),
+        past: pastWithoutNoChange(drink),
+        editing: null,
+      }
     case 'remove':
       return {
         ...drink,
@@ -160,7 +166,7 @@ function splitUnit(text: string, row: Row) {
 
 /** An uncounted amount is text, so "1.2" in g becomes "1.2 g", and back again. */
 function withCounted(row: Row, isCounted: boolean): Row {
-  if (isCounted) return { ...row, isCounted, ...splitUnit(row.amount, row) }
+  if (isCounted) return { ...row, isCounted, unit: usualUnit(row.name), ...splitUnit(row.amount, row) }
   const isNumber = Number.isFinite(parseNumber(row.amount) ?? NaN)
   // "Cloves 3" only had ml because a plain number does.
   const isCount = row.unit === 'ml' && soundsSolid(row.name)
@@ -168,9 +174,15 @@ function withCounted(row: Row, isCounted: boolean): Row {
   return { ...row, isCounted, amount, unit: 'ml' }
 }
 
+/** Someone who changes "10 leaves" to "30 ml" means a liquid. Not while typing, as the boxes change. */
+function withMlCounted(row: Row) {
+  return !row.isCounted && /\d\s*ml\s*$/i.test(row.amount) ? withCounted(row, true) : row
+}
+
 /** The unit as it follows the amount, such as "dashes" in "2 dashes". */
 function unitText({ amount, unit }: Entry) {
-  return unit === 'dash' && parseNumber(amount) !== 1 ? 'dashes' : unit
+  const isOne = parseNumber(amount) === 1 || /^\d+\/\d+$/.test(amount)
+  return unit === 'dash' && !isOne ? 'dashes' : unit
 }
 
 function solutesFor(name: string) {
@@ -278,11 +290,12 @@ export function mixOf(rows: Row[]) {
  * "soda 1 splash". Empty when there is no reason to ask, as leaving it out can hide alcohol.
  */
 export function questionFor(row: Entry) {
-  if (!row.isCounted || drySolute(row) || findValueInName(row.name)) return ''
+  if (!row.isCounted || findValueInName(row.name)) return ''
   const hasNoAbv = row.abv.trim() === ''
   const isVague = row.unit !== 'dash' && /[a-z]/i.test(row.amount)
   if (isVague && (hasNoAbv || parseNumber(row.abv) === 0)) return 'Small enough to ignore?'
 
+  if (drySolute(row)) return ''
   const isWeighed = row.unit === 'g' && row.amount.trim() !== ''
   const mayBeSolid = hasNoAbv && row.sugar.trim() === '' && (isWeighed || soundsSolid(row.name))
   return mayBeSolid ? 'Not a liquid?' : ''
@@ -466,6 +479,8 @@ export function nudgeCount(text: string, change: number) {
 function parseNumber(text: string) {
   const trimmed = text.trim()
   if (trimmed === '') return null
+  const [, whole = '0', top, bottom] = trimmed.match(/^(?:(\d+)\s+)?(\d+)\/(\d+)$/) ?? []
+  if (Number(bottom) > 0) return Number(whole) + Number(top) / Number(bottom)
   if (!/^-?(\d+([.,]\d*)?|[.,]\d+)$/.test(trimmed)) return NaN
   const value = Number(trimmed.replace(',', '.'))
   return Number.isFinite(value) ? value : NaN

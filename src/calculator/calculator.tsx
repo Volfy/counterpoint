@@ -413,9 +413,9 @@ function LiquidRow({
       className="h-11 px-2 text-sm text-foreground underline underline-offset-4"
       aria-label={`Don’t count ${label}`}
       onClick={() => {
-        // This button goes away too, and the small line stays.
+        // This button goes away. The small line stays, or for sugar only appears now.
+        flushSync(() => onSetCounted(false))
         toggleRef.current?.focus()
-        onSetCounted(false)
       }}
     >
       Don’t count it

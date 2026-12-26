@@ -377,8 +377,9 @@ describe('uncounted items', () => {
   test('are listed but left out of the result', async () => {
     await user.keyboard('gin 30 40{Enter}basil 10 leaves{Enter}')
     expect(result()).toMatchObject({ values: ['40.0%', '30.0 ml', '12.0 ml'], issues: [] })
-    // Both in the panel and in the strip for phones.
-    expect(screen.getAllByText('Not counted: Basil')).toHaveLength(2)
+    expect(screen.getByText('Not counted: Basil')).toBeTruthy()
+    // In the strip for phones.
+    expect(screen.getByText('1 not counted: Basil')).toBeTruthy()
     await user.click(field('Basil, amount'))
     await user.keyboard('{ArrowUp}')
     expect(field('Basil, amount').value).toBe('11 leaves')

@@ -87,7 +87,8 @@ export function MixSummary({ mix, issues = [], uncounted = [] }: MixResultProps)
       )}
       {uncounted.length > 0 && (
         <p className="mt-1 truncate text-sm text-muted-foreground">
-          Not counted: {uncounted.join(', ')}
+          {/* The latest first, as the end may not fit. */}
+          {uncounted.length} not counted: {uncounted.toReversed().join(', ')}
         </p>
       )}
     </section>

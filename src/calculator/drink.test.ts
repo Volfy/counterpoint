@@ -474,6 +474,11 @@ describe('uncounted items', () => {
     ['three olives 45', 'Not a liquid?'],
     ['cherry 1', 'Not a liquid?'],
     ['30 ml orange peel', 'Not a liquid?'],
+    ['basil 10 leaves torn', 'Not a liquid?'],
+    ['lemon peel, expressed', 'Not a liquid?'],
+    ['soda splash', 'Small enough to ignore?'],
+    ['sugar 1 tsp', 'Small enough to ignore?'],
+    ['60 gin lemon twist', ''],
     ['campari 1 splash', 'Small enough to ignore?'],
     ['soda 1 splash', 'Small enough to ignore?'],
     ['honey 1 tsp', 'Small enough to ignore?'],
@@ -490,6 +495,22 @@ describe('uncounted items', () => {
     ['citric acid 5', ''],
   ])('"%s" asks "%s"', (line, expected) => {
     expect(questionFor(row(line))).toBe(expected)
+  })
+
+  test('count once their amount is changed to ml, with one undo', () => {
+    const added = run({ type: 'add', entries: [parseEntry('basil 10 leaves')!] })
+    const typed = [edit('30 ml'), { type: 'finishEditing' } as const].reduce(drinkReducer, added)
+    expect(typed.rows[0]).toMatchObject({ isCounted: true, amount: '30', unit: 'ml' })
+    expect(drinkReducer(typed, { type: 'undo' }).rows).toEqual(added.rows)
+  })
+
+  test('are in g again when sugar is counted', () => {
+    const drink = run(
+      { type: 'add', entries: [parseEntry('sugar rim')!] },
+      { type: 'setCounted', id: 1, isCounted: true },
+      edit('5'),
+    )
+    expect(drink.rows[0]).toMatchObject({ amount: '5', unit: 'g' })
   })
 
   test('are not asked about once they have an ABV', () => {
@@ -529,6 +550,11 @@ describe('uncounted items', () => {
 })
 
 describe('dashes', () => {
+  test('can be a fraction in the amount box', () => {
+    const { volumeMl } = mixOfRows(run(addGin, edit('1/2 dash')).rows)
+    expect(volumeMl).toBeCloseTo(0.36)
+  })
+
   const setUnit = (unit: 'ml' | 'g' | 'dash'): DrinkAction => ({ type: 'setUnit', id: 1, unit })
   const start: DrinkAction = { type: 'add', entries: [parseEntry('angostura 2 dashes 44.7')!] }
 

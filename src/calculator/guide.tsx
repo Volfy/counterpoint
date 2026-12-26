@@ -109,13 +109,17 @@ export function Guide() {
                 result. Their amount can be any text.
               </li>
               <li>
-                Something is not counted when a word like that is in its amount or ends its name. An
-                ABV or <b>ml</b> always makes it a liquid.
+                Something is not counted when a word like that is in its amount or ends a name of one
+                or two words. An ABV or <b>ml</b> always makes it a liquid, also when you type{' '}
+                <b>30 ml</b> in its amount box later.
               </li>
               <li>
                 After a name like that, a plain number up to 10 is a count, as in{' '}
                 <b>lime leaves 3</b>. A larger one could be ml, so <b>orange peel 30</b> stays
-                unknown and the list asks. Add <b>g</b> or a word such as <b>leaves</b> to be clear.
+                unknown and the list asks. Add <b>g</b> or a word such as <b>slices</b> to be clear.
+                Leaves, seeds and other small pieces can be more than 10. The list also asks about
+                longer names, and about names like <b>green olives</b> that
+                could be a bottle.
               </li>
               <li>
                 If the calculator is not sure, as with <b>gentian 1.2g</b>, the result stays unknown
@@ -132,8 +136,13 @@ export function Guide() {
                 liquid.
               </li>
               <li>
-                A dash counts as 0.72 ml. Other vague amounts, such as a splash or a barspoon, cannot
-                be turned into ml.
+                A dash counts as 0.72 ml. Halves work too, as in <b>1/2 dash</b>. To leave out the
+                little sugar and acid in bitters, type <b>angostura 2 dashes 44.7 sugar 0 acid 0</b>.
+              </li>
+              <li>
+                Other vague amounts, such as a splash or a barspoon, cannot be turned into ml. For
+                water, soda and other liquids at 0%, or if the ABV is blank, the list asks if it is
+                small enough to ignore.
               </li>
             </List>
           </Section>

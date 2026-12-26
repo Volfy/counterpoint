@@ -1,5 +1,5 @@
 import { typicalFor } from './typical.ts'
-import { parseNamedAmount } from './uncounted.ts'
+import { parseNamedAmount, VAGUE_MEASURES } from './uncounted.ts'
 
 /** Values are kept as typed, so unfinished or impossible ones can be shown and fixed. */
 export type Entry = {
@@ -43,33 +43,36 @@ const SUGAR_KINDS = new Set(
 /** Reads a line about anything. Returns null when there is nothing to add. */
 export function parseEntry(line: string): Entry | null {
   const named = parseNamedAmount(inGrams(line))
-  if (named) {
-    const { name, amount, isUncounted } = named
-    return { ...parseCounted(name)!, unit: 'ml', amount, isCounted: !isUncounted }
-  }
-  return parseDashes(line) ?? parseCounted(line)
+  if (named) return { ...parseCounted(named.name)!, unit: 'ml', amount: named.amount, isCounted: false }
+  return parseMeasure(line) ?? parseCounted(line)
 }
 
-const DASHES =
-  /(?<![\d.,/–-])((?:\d\s+)?\d+\/\d+|\d+[–-]\d+|\d+(?:[.,]\d+)?|[.,]\d+)\s*dash(?:es)?(?:\s+of)?(?=[\s,]|$)/i
-const ONE_DASH = /^\s*(?:a\s+)?dash\s+of(?=\s+\S)|(?<=\S\s+)dash\s*$/i
+const MEASURE = new RegExp(
+  // "1 1/2", "1/2", "2-3" or "2". In "Absinth 66 1/2 dash", 66 belongs to the name.
+  '(?<![\\d.,/–-])((?:1?\\d\\s+)?\\d+/\\d+|\\d+[–-]\\d+|\\d+(?:[.,]\\d+)?|[.,]\\d+)' +
+    `\\s*(dash(?:es)?|${[...VAGUE_MEASURES].join('|')})(?:\\s+of)?(?=[\\s,]|$)`,
+  'i',
+)
+/** "a dash of campari", "campari dash" or "campari dash 25". */
+const ONE_MEASURE =
+  /^\s*(?:an?\s+)?(dash|splash|barspoon|squeeze)\s+of(?=\s+\S)|(?<=\S\s+)(dash|splash|barspoon|squeeze)(?=\s*$|\s+[\d.,]+%?(?:\s|$))/i
 
-/** Reads the line as if the dashes were 1 ml, and then puts them back. */
-function parseDashes(line: string): Entry | null {
-  const count = line.match(DASHES)?.[1]
-  const inMl = line.replace(count ? DASHES : ONE_DASH, '1ml')
-  if (inMl === line || /^\s*\S+\s*$/.test(inMl)) return null
-  const entry = parseCounted(inMl)
-  // In "gin 2 dashes orange peel" they are not where an amount can be.
+/** Reads dashes and splashes as if they were 1 ml, and then puts them back. */
+function parseMeasure(line: string): Entry | null {
+  const [, count, counted] = line.match(MEASURE) ?? []
+  const [, first, last] = (!count && line.match(ONE_MEASURE)) || []
+  const measure = counted ?? first ?? last
+  if (!measure) return null
+
+  const inMl = line.replace(count ? MEASURE : ONE_MEASURE, '1ml')
+  const entry = /^\s*\S+\s*$/.test(inMl) ? null : parseCounted(inMl)
+  // In "gin 2 dashes orange peel" it is not where an amount can be.
   if (entry?.amount !== '1' || /(^|\s)1ml\b/.test(entry.name)) return null
-  return { ...entry, amount: count ? fromFraction(count) : '1', unit: 'dash', hasDashes: true }
-}
 
-/** Turns "1/2" and "1 1/2" into "0.5" and "1.5", and leaves anything else as typed. */
-function fromFraction(text: string) {
-  const [, whole = '0', top, bottom] = text.match(/^(?:(\d)\s+)?(\d+)\/(\d+)$/) ?? []
-  if (!top || Number(bottom) === 0) return text.replace(',', '.')
-  return String(Number((Number(whole) + Number(top) / Number(bottom)).toFixed(2)))
+  if (/^dash/i.test(measure)) {
+    return { ...entry, amount: count?.replace(',', '.') ?? '1', unit: 'dash', hasDashes: true }
+  }
+  return { ...entry, amount: count ? `${count} ${measure}` : measure }
 }
 
 /**
@@ -155,6 +158,11 @@ export function inGrams(text: string) {
 
 function readUnit(amount: Value | null, name: string): Unit {
   if (amount?.unit === 'ml' || amount?.unit === 'g') return amount.unit
+  return usualUnit(name)
+}
+
+/** What a plain number means for this name. */
+export function usualUnit(name: string): Unit {
   return isPlainSugar(name) || isAcidPowder(name) ? 'g' : 'ml'
 }
 
