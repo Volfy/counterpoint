@@ -135,6 +135,7 @@ test.each([
     '60 gin lemon twist', '60 campari lemon twist', '5 campari lemon twist', 'gin (30ml) orange peel',
     'gin 30mls lemon twist', 'gin 1½ oz orange twist', 'gin 1 ½ oz twist', 'gin 40%abv lemon twist',
     'vodka with a twist', 'campari with a twist', 'gin twist', 'gin 1 twist', '30 orange peel',
+    '10 rum twist', 'campari 10 twist', 'brandy 5 slices', 'fernet 5 peel', 'bourbon twist',
     'three olives', '5 absolut pepper', 'lemon peel, expressed', 'basil 10 leaves torn',
   ].map((line) => [line, `${line[0].toUpperCase()}${line.slice(1)}, no amount, ABV unknown`]),
   ['three olives 5', 'Three olives, 5 ml, ABV unknown'],
@@ -148,6 +149,12 @@ test.each([
   ['absolut pepper 30', 'Absolut pepper, 30 ml, ABV unknown'],
   ['absolut pepper', 'Absolut pepper, no amount, ABV unknown'],
   ['splash of campari', 'Campari, splash (cannot be turned into ml), ABV unknown'],
+
+  // Too much sugar to leave out
+  ['sugar 4 pieces', 'Sugar, 4 pieces'],
+  ['2 handfuls of brown sugar', 'Brown sugar, 2 handfuls'],
+  ['sugar 1 pinch', 'Sugar, 1 pinch, not counted'],
+  ['sugar rim', 'Sugar, rim, not counted'],
 
   // Dashes and splashes
   ['dash of salt', 'Salt, dash, not counted'],

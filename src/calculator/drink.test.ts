@@ -479,6 +479,10 @@ describe('uncounted items', () => {
     ['soda splash', 'Small enough to ignore?'],
     ['sugar 1 tsp', 'Small enough to ignore?'],
     ['60 gin lemon twist', ''],
+    ['vanilla bean rum 45', ''],
+    ['gin 1 shot', ''],
+    ['gin 2 parts', ''],
+    ['sugar 4 pieces', ''],
     ['campari 1 splash', 'Small enough to ignore?'],
     ['soda 1 splash', 'Small enough to ignore?'],
     ['honey 1 tsp', 'Small enough to ignore?'],
@@ -502,6 +506,35 @@ describe('uncounted items', () => {
     const typed = [edit('30 ml'), { type: 'finishEditing' } as const].reduce(drinkReducer, added)
     expect(typed.rows[0]).toMatchObject({ isCounted: true, amount: '30', unit: 'ml' })
     expect(drinkReducer(typed, { type: 'undo' }).rows).toEqual(added.rows)
+  })
+
+  test('stay left out when an amount already in ml changes', () => {
+    const drink = run(
+      { type: 'add', entries: [parseEntry('gentian tincture 5')!] },
+      { type: 'setCounted', id: 1, isCounted: false },
+      edit('4 ml'),
+      { type: 'finishEditing' },
+    )
+    expect(drink.rows[0]).toMatchObject({ isCounted: false, amount: '4 ml' })
+  })
+
+  test('count when changed to ml, undone and redone before leaving the box', () => {
+    const drink = run(
+      { type: 'add', entries: [parseEntry('basil 10 leaves')!] },
+      edit('30 ml'),
+      { type: 'undo' },
+      { type: 'redo' },
+    )
+    expect(drink.rows[0]).toMatchObject({ isCounted: true, amount: '30', unit: 'ml' })
+  })
+
+  test('share one line when the same things are missing', () => {
+    const rows = ['gentian 1.2g', 'cinchona 2g', 'gin 30'].map((line, id) => ({ ...parseEntry(line)!, id }))
+    expect(describeIssues(rows)).toEqual([
+      'ABV and sugar missing for Gentian, Cinchona, needed to turn g into ml',
+      'No ABV for Gin',
+      'Acid missing for Gentian, Cinchona',
+    ])
   })
 
   test('are in g again when sugar is counted', () => {

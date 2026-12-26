@@ -43,7 +43,12 @@ const SUGAR_KINDS = new Set(
 /** Reads a line about anything. Returns null when there is nothing to add. */
 export function parseEntry(line: string): Entry | null {
   const named = parseNamedAmount(inGrams(line))
-  if (named) return { ...parseCounted(named.name)!, unit: 'ml', amount: named.amount, isCounted: false }
+  if (named) {
+    const { name, amount } = named
+    // A pinch or a rim of sugar is small enough to leave out, but "sugar 4 pieces" is not.
+    const isTooMuch = usualUnit(name) === 'g' && !/^(\S+ )?(pinch(es)?|grinds?|dash(es)?|rim|garnish)$/i.test(amount)
+    return { ...parseCounted(name)!, unit: isTooMuch ? 'g' : 'ml', amount, isCounted: isTooMuch }
+  }
   return parseMeasure(line) ?? parseCounted(line)
 }
 

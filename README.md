@@ -80,7 +80,7 @@ Type a name, an amount and an ABV, then press Enter. Only the name is needed. Th
 - Press **Not counted** under a name to count it after all.
 - Uncounted means small enough to ignore. Muddled fruit adds juice, so add that as a liquid.
 - A dash counts as 0.72 ml. Halves work too, as in `1/2 dash`. To leave out the little sugar and acid in bitters, type `angostura 2 dashes 44.7 sugar 0 acid 0`.
-- Other vague amounts, such as a splash or a barspoon, cannot be turned into ml. For water, soda and other liquids at 0%, or if the ABV is blank, the list asks if it is small enough to ignore.
+- Other vague amounts, such as a splash or a barspoon, cannot be turned into ml. Shots, parts and tablespoons are too much to ignore, so give those in ml. For water, soda and other liquids at 0%, or if the ABV is blank, the list asks if it is small enough to ignore.
 
 ### Typical values
 

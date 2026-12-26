@@ -1,5 +1,3 @@
-import { typicalFor } from './typical.ts'
-
 /** Pieces there can be many of, so "mint leaves 20" is not a slip for ml. */
 const SMALL_PIECES = words('leaves seeds berries cloves flowers petals beans peppercorns')
 /** Pieces of something solid, in an amount ("2 slices") or ending a name ("orange peel"). */
@@ -23,6 +21,16 @@ const MAYBE_ALONE = words('root roots bark flower')
 const MAYBE_BOTTLES = words('olives cherries pepper')
 const DASHES = words('dash dashes')
 const DESCRIPTIONS = words('big large small thin long fresh dried whole')
+/**
+ * Never left out by themselves. A safety net for common names only, until saved ingredients
+ * can tell what a name is.
+ */
+const ALCOHOL = words(`
+  gin vodka whisky whiskey bourbon rye scotch tequila mezcal rum rhum cachaca cachaça brandy cognac
+  armagnac calvados pisco grappa absinthe aquavit sake soju baijiu liqueur schnapps vermouth amaro
+  fernet campari aperol cynar cointreau curacao curaçao chartreuse maraschino amaretto limoncello
+  sherry port madeira wine champagne prosecco cava beer cider bitters tincture
+`)
 /** Amounts that cannot be turned into ml, and may be of a liquid. */
 export const VAGUE_MEASURES = words(`
   splash splashes drop drops barspoon barspoons spoon spoons teaspoon teaspoons tsp tablespoon
@@ -60,7 +68,7 @@ export function parseNamedAmount(line: string): NamedAmount | null {
 
   function read(name: string[], amount: string[]): NamedAmount | null {
     // A number left in the name may be the ml or ABV of a liquid, as in "gin 30 40 rim".
-    if (name.length === 0 || name.some((word) => HAS_DIGIT.test(word) || isSpirit(word))) return null
+    if (name.length === 0 || name.some((word) => HAS_DIGIT.test(word) || ALCOHOL.has(word.toLowerCase()))) return null
     return { name: name.join(' '), amount: amount.join(' ').replace(WEIGHT, '$1 g') }
   }
   const afterOf = (index: number) => (lower[index] === 'of' ? index + 1 : index)
@@ -102,7 +110,7 @@ export function parseNamedAmount(line: string): NamedAmount | null {
 /** Whether it is worth asking if this is a liquid, even if it may be a bottle. */
 export function soundsSolid(name: string) {
   const all = name.toLowerCase().split(/[\s,]+/).filter(Boolean)
-  if (all.some(isSpirit)) return false
+  if (all.some((word) => ALCOHOL.has(word))) return false
   const last = all.at(-1) ?? ''
   const isPiece = (word: string) => [PIECES, MEASURES, PLACES].some((set) => set.has(word))
   return all.some(isPiece) || SOLIDS.has(last) || last === 'cherry' || last === 'olive'
@@ -127,12 +135,6 @@ function isSolid(name: string[]) {
   if (last === undefined || others.length > 1) return false
   if (MAYBE_BOTTLES.has(last)) return others.length === 0
   return SOLIDS.has(last) || (PIECES.has(last) && (others.length > 0 || !MAYBE_ALONE.has(last)))
-}
-
-/** Whether a word is a spirit with typical values, such as "gin". */
-function isSpirit(word: string) {
-  const typical = typicalFor(word)
-  return typical !== null && typical.abv !== '0'
 }
 
 function isNumber(word: string) {

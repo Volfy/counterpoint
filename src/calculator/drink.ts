@@ -99,7 +99,7 @@ export function drinkReducer(drink: Drink, action: DrinkAction): Drink {
     case 'finishEditing':
       return {
         ...drink,
-        rows: drink.rows.map((row) => (drink.editing === `${row.id} amount` ? withMlCounted(row) : row)),
+        rows: finishedRows(drink),
         past: pastWithoutNoChange(drink),
         editing: null,
       }
@@ -121,7 +121,7 @@ export function drinkReducer(drink: Drink, action: DrinkAction): Drink {
         ...drink,
         rows,
         past: earlier.slice(0, -1),
-        future: [drink.rows, ...drink.future],
+        future: [finishedRows(drink), ...drink.future],
         editing: null,
       }
     }
@@ -174,9 +174,17 @@ function withCounted(row: Row, isCounted: boolean): Row {
   return { ...row, isCounted, amount, unit: 'ml' }
 }
 
-/** Someone who changes "10 leaves" to "30 ml" means a liquid. Not while typing, as the boxes change. */
-function withMlCounted(row: Row) {
-  return !row.isCounted && /\d\s*ml\s*$/i.test(row.amount) ? withCounted(row, true) : row
+/**
+ * Someone who changes "10 leaves" to "30 ml" means a liquid. Not while typing, as the boxes
+ * change, and not for "5 ml" to "4 ml", as that was left out on purpose.
+ */
+function finishedRows({ rows, past, editing }: Drink) {
+  const isInMl = (row?: Row) => row !== undefined && /\d\s*ml\s*$/i.test(row.amount)
+  return rows.map((row) => {
+    if (row.isCounted || editing !== `${row.id} amount` || !isInMl(row)) return row
+    const wasInMl = isInMl(past.at(-1)?.find(({ id }) => id === row.id))
+    return wasInMl ? row : withCounted(row, true)
+  })
 }
 
 /** The unit as it follows the amount, such as "dashes" in "2 dashes". */
@@ -293,6 +301,11 @@ export function questionFor(row: Entry) {
   if (!row.isCounted || findValueInName(row.name)) return ''
   const hasNoAbv = row.abv.trim() === ''
   const isVague = row.unit !== 'dash' && /[a-z]/i.test(row.amount)
+  // These are too much to ignore, and need an amount in ml or g.
+  const isLarge = drySolute(row)
+    ? /(handful|bunch|piece)(e?s)?\s*$/i.test(row.amount)
+    : /(shot|part|tablespoon|tbsp)s?\s*$/i.test(row.amount)
+  if (isVague && isLarge) return ''
   if (isVague && (hasNoAbv || parseNumber(row.abv) === 0)) return 'Small enough to ignore?'
 
   if (drySolute(row)) return ''
@@ -312,27 +325,33 @@ function missingForMl(row: Entry) {
 /** Says what is needed before the whole result can be known, if anything. */
 export function describeIssues(allRows: Row[]) {
   const rows = allRows.filter((row) => row.isCounted)
-  const issues = rows.map(describeIssue).filter((issue) => issue !== null)
+  const namesByIssue = new Map<string, string[]>()
+  for (const row of rows) {
+    const issue = describeIssue(row)
+    if (issue) namesByIssue.set(issue, [...(namesByIssue.get(issue) ?? []), nameOf(row)])
+  }
+  const issues = [...namesByIssue].map(([issue, names]) => issue.replace('{names}', () => names.join(', ')))
   return [...issues, ...describeMissingSolutes(rows)]
 }
 
+/** Has {names} where the name goes, so that rows with the same issue can share one line. */
 function describeIssue(row: Row) {
   const { ingredient, amount, errors } = readRow(row)
 
   const wrong = NUMBER_FIELDS.filter((field) => errors[field]).map(inSentence)
-  if (wrong.length > 0) return `Check the ${joinWithAnd(wrong)} of ${nameOf(row)}`
+  if (wrong.length > 0) return `Check the ${joinWithAnd(wrong)} of {names}`
 
   const forMl = missingForMl(row)
   if (forMl.length > 0) {
     const fields = joinWithAnd(forMl.map(inSentence))
-    return `${fields[0].toUpperCase()}${fields.slice(1)} missing for ${nameOf(row)}, needed to turn g into ml`
+    return `${fields[0].toUpperCase()}${fields.slice(1)} missing for {names}, needed to turn g into ml`
   }
 
   const missing = [
     amount === null && 'amount',
     'abvPercent' in ingredient && ingredient.abvPercent === null && amount !== 0 && 'ABV',
   ].filter(Boolean)
-  return missing.length > 0 ? `No ${missing.join(' or ')} for ${nameOf(row)}` : null
+  return missing.length > 0 ? `No ${missing.join(' or ')} for {names}` : null
 }
 
 /** Many liquids lack these at first, so they share one line instead of having one each. */

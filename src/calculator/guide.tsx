@@ -140,7 +140,8 @@ export function Guide() {
                 little sugar and acid in bitters, type <b>angostura 2 dashes 44.7 sugar 0 acid 0</b>.
               </li>
               <li>
-                Other vague amounts, such as a splash or a barspoon, cannot be turned into ml. For
+                Other vague amounts, such as a splash or a barspoon, cannot be turned into ml. Shots,
+                parts and tablespoons are too much to ignore, so give those in ml. For
                 water, soda and other liquids at 0%, or if the ABV is blank, the list asks if it is
                 small enough to ignore.
               </li>
