@@ -373,6 +373,48 @@ describe('dry sugar', () => {
   })
 })
 
+describe('uncounted items', () => {
+  test('are listed but left out of the result', async () => {
+    await user.keyboard('gin 30 40{Enter}basil 10 leaves{Enter}')
+    expect(result()).toMatchObject({ values: ['40.0%', '30.0 ml', '12.0 ml'], issues: [] })
+    expect(screen.getByText('Not counted: Basil')).toBeTruthy()
+    await user.click(field('Basil, amount'))
+    await user.keyboard('{ArrowUp}')
+    expect(field('Basil, amount').value).toBe('11 leaves')
+    expect(screen.queryByRole('textbox', { name: 'Basil, ABV %' })).toBeNull()
+  })
+
+  test('can be marked with one press, and counted again', async () => {
+    await user.keyboard('gin 30 40{Enter}gentian 1.2g{Enter}')
+    expect(result().values[0]).toBe('Unknown')
+    await user.click(button('Don’t count Gentian'))
+    expect(result().values[0]).toBe('40.0%')
+    // The small line stays in place, so the keyboard does too.
+    expect(document.activeElement).toBe(button('Gentian is not counted. Count it'))
+    await user.keyboard('{Enter}')
+    expect(field('Gentian, g').value).toBe('1.2')
+    expect(screen.getByText(/^Not a liquid\?/)).toBeTruthy()
+  })
+
+  test('are not asked about while the row is being changed', async () => {
+    await user.keyboard('campari 30{Enter}')
+    await user.clear(field('Campari, ml'))
+    expect(screen.queryByText(/^Not a liquid\?/)).toBeNull()
+    await user.tab()
+    expect(screen.getByText(/^Not a liquid\?/)).toBeTruthy()
+  })
+})
+
+test('the unit button goes back to dashes only where they were used', async () => {
+  await user.keyboard('angostura 2 dashes 44.7{Enter}gin 30 40{Enter}')
+  await user.click(button('Angostura is in dashes. Change to ml'))
+  await user.click(button('Angostura is in ml. Change to g'))
+  await user.click(button('Angostura is in g. Change to dashes'))
+  expect(field('Angostura, dashes').value).toBe('2')
+  await user.click(button('Gin is in ml. Change to g'))
+  expect(button('Gin is in g. Change to ml')).toBeTruthy()
+})
+
 test('acid powder has only an amount to fill in, and makes water sour', async () => {
   await user.keyboard('water 994{Enter}citric acid 10{Enter}')
   expect(result()).toMatchObject({

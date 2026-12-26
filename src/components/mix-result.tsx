@@ -4,9 +4,11 @@ type MixResultProps = {
   mix: Mix
   /** What stops the result from being known. */
   issues?: string[]
+  /** Names of what is left out of the result. */
+  uncounted?: string[]
 }
 
-export function MixResult({ mix, issues = [] }: MixResultProps) {
+export function MixResult({ mix, issues = [], uncounted = [] }: MixResultProps) {
   return (
     <section aria-label="Result" className="rounded-lg border bg-card p-5">
       <dl>
@@ -29,6 +31,11 @@ export function MixResult({ mix, issues = [] }: MixResultProps) {
             <li key={i}>{issue}</li>
           ))}
         </ul>
+      )}
+      {uncounted.length > 0 && (
+        <p className="mt-4 border-t pt-3 text-sm wrap-anywhere text-muted-foreground">
+          Not counted: {uncounted.join(', ')}
+        </p>
       )}
     </section>
   )

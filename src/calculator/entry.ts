@@ -1,10 +1,15 @@
 import { typicalFor } from './typical.ts'
+import { parseNamedAmount } from './uncounted.ts'
 
 /** Values are kept as typed, so unfinished or impossible ones can be shown and fixed. */
 export type Entry = {
   name: string
   amount: string
   unit: Unit
+  /** False for things such as leaves and rims. Their amount can be any text. */
+  isCounted: boolean
+  /** True once it has been in dashes, so that the unit can be changed back to them. */
+  hasDashes: boolean
   abv: string
   /** True until someone gives or clears the ABV. Until then it follows the name: 0% or blank. */
   abvIsDefault: boolean
@@ -20,7 +25,7 @@ export type Entry = {
   ignored?: string
 }
 
-export type Unit = 'ml' | 'g'
+export type Unit = 'ml' | 'g' | 'dash'
 
 export type Solute = 'sugar' | 'acid'
 
@@ -35,6 +40,23 @@ const SUGAR_KINDS = new Set(
   ),
 )
 
+/** Reads a line about anything. Returns null when there is nothing to add. */
+export function parseEntry(line: string): Entry | null {
+  const named = parseNamedAmount(inGrams(line))
+  if (named) {
+    const { name, amount, isUncounted } = named
+    return { ...parseCounted(name)!, unit: 'ml', amount, isCounted: !isUncounted }
+  }
+  // Read dashes as if they were ml, and then put the unit back.
+  const inMl = line
+    .replace(/(\d)\s*dash(?:es)?(?:\s+of)?(?=[\s,]|$)/i, '$1ml')
+    .replace(/^\s*(?:a\s+)?dash\s+of(?=\s+\S)/i, '1ml')
+    .replace(/(?<=\S\s+)dash\s*$/i, '1ml')
+  if (inMl === line || /^\s*\S+\s*$/.test(inMl)) return parseCounted(line)
+  const entry = parseCounted(inMl)
+  return entry && { ...entry, unit: 'dash', hasDashes: true }
+}
+
 /**
  * Reads a line such as "gin 30 43.1" as a name, an amount and an ABV. A plain amount
  * is in ml, except for sugar and acid powders, which are in g.
@@ -45,9 +67,8 @@ const SUGAR_KINDS = new Set(
  *
  * Sugar and acid in g/L can follow, as in "campari 30 25 sugar 250" or
  * "campari 30 25 250 sugar". The ABV can also come after them.
- * Returns null when there is nothing to add.
  */
-export function parseEntry(line: string): Entry | null {
+function parseCounted(line: string): Entry | null {
   const allWords = inGrams(line)
     .trim()
     // Join "30 ml" into "30ml" so each value is one word.
@@ -63,6 +84,8 @@ export function parseEntry(line: string): Entry | null {
     name: name[0].toUpperCase() + name.slice(1),
     amount: amount?.text ?? '',
     unit: readUnit(amount, name),
+    isCounted: true,
+    hasDashes: false,
   }
 
   if (drySolute(named)) {

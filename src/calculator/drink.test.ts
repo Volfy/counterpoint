@@ -5,6 +5,9 @@ import {
   describeTypical,
   describeIssues,
   describeWeighedMl,
+  mayNotBeLiquid,
+  mixOf as mixOfRows,
+  nudgeCount,
   describeSolutes,
   drinkReducer,
   emptyDrink,
@@ -317,7 +320,7 @@ describe('dry sugar', () => {
 
   test('says what an amount should look like when it is not a number', () => {
     expect(readRow({ ...row('sugar 100g'), amount: '1.5k' }).errors.amount).toBe(
-      'Amount must be a number, such as 30, 100g or 1.5kg',
+      'Amount must be a number, such as 30, 100g or 2 dashes',
     )
   })
 
@@ -366,7 +369,7 @@ describe('a weighed liquid', () => {
     [
       ['gentian 1.2g', 'campari 30 25'],
       [
-        'ABV and sugar missing for Gentian, needed to turn g into ml. Only liquids, sugar and some acid powders can be weighed so far',
+        'ABV and sugar missing for Gentian, needed to turn g into ml',
         'Sugar missing for Campari',
         'Acid missing for Gentian, Campari',
       ],
@@ -430,5 +433,80 @@ describe('honey and acid powder', () => {
       acidG: null,
     })
     expect(describeIssues([row('citric acid')])).toEqual(['No amount for Citric acid'])
+  })
+})
+
+describe('uncounted items', () => {
+  const row = (line: string, id = 1) => ({ ...parseEntry(line)!, id })
+  const setCounted = (isCounted: boolean): DrinkAction => ({ type: 'setCounted', id: 1, isCounted })
+  const start = (line: string): DrinkAction => ({ type: 'add', entries: [parseEntry(line)!] })
+
+  test('change nothing in the result and lack nothing', () => {
+    const liquids = ['bourbon 60 45 sugar 0 acid 0', 'lemon juice 22.5'].map(row)
+    const garnishes = ['mint 8 leaves', 'salt 1 pinch', 'tajin rim', 'orange peel 12g'].map(row)
+    expect(mixOfRows([...liquids, ...garnishes])).toEqual(mixOfRows(liquids))
+    expect(describeIssues(garnishes)).toEqual([])
+  })
+
+  test.each([
+    ['gentian 1.2g', '1.2 g'],
+    ['campari 2 dashes', '2 dashes'],
+    ['campari 1 dash', '1 dash'],
+    ['fernet 30', '30 ml'],
+    ['campari 1 splash', '1 splash'],
+    ['fernet', ''],
+  ])('"%s" keeps its amount as "%s", and counting it again brings it back', (line, amount) => {
+    const { rows } = run(start(line), setCounted(false))
+    expect(rows[0]).toMatchObject({ amount, isCounted: false })
+    expect(run(start(line), setCounted(false), setCounted(true)).rows).toEqual(run(start(line)).rows)
+    expect(run(start(line), setCounted(false), undo).rows).toEqual(run(start(line)).rows)
+  })
+
+  test('keep any text as their amount, and follow a new name once counted', () => {
+    const drink = run(start('basil 10 leaves'), edit('100g'), edit('Water', 'name'))
+    expect(drink.rows[0]).toMatchObject({ amount: '100g', isCounted: false })
+    const counted = drinkReducer(drink, setCounted(true)).rows[0]
+    expect(counted).toMatchObject({ amount: '100', unit: 'g', abv: '0', sugar: '0' })
+  })
+
+  test.each([
+    ['gentian 1.2g', true],
+    ['campari 1 splash', true],
+    ['cayenne 1 dash', true],
+    ['fernet', true],
+    ['campari 30', false],
+    ['campari 30g 25', false],
+    ['campari 30g sugar 250', false],
+    ['basil 10 leaves', false],
+    ['sugar 100g', false],
+    ['sugar', false],
+    ['citric acid 5', false],
+  ])('whether "%s" may not be a liquid is %s', (line, expected) => {
+    expect(mayNotBeLiquid(row(line))).toBe(expected)
+  })
+
+  test.each([
+    ['10 leaves', 1, '11 leaves'],
+    ['1 pinch', -10, '1 pinch'],
+    ['rim', 1, 'rim'],
+    ['1/2 slice', 1, '1/2 slice'],
+    ['1.5 g', 1, '1.5 g'],
+  ])('an arrow key turns "%s" by %s into "%s"', (text, change, expected) => {
+    expect(nudgeCount(text, change)).toBe(expected)
+  })
+})
+
+describe('dashes', () => {
+  const setUnit = (unit: 'ml' | 'g' | 'dash'): DrinkAction => ({ type: 'setUnit', id: 1, unit })
+  const start: DrinkAction = { type: 'add', entries: [parseEntry('angostura 2 dashes 44.7')!] }
+
+  test('41 of them make an ounce', () => {
+    const { volumeMl } = mixOfRows([{ ...parseEntry('angostura 41 dashes 44.7')!, id: 1 }])
+    expect(Math.abs(volumeMl! / 29.57 - 1)).toBeLessThan(0.01)
+  })
+
+  test('are remembered after another unit, and can be typed on any row', () => {
+    expect(run(start, setUnit('ml')).rows[0]).toMatchObject({ unit: 'ml', hasDashes: true })
+    expect(run(addGin, edit('3 dashes')).rows[0]).toMatchObject({ amount: '3', unit: 'dash', hasDashes: true })
   })
 })

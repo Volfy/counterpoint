@@ -91,6 +91,33 @@ test.each([
   ['sugar 100g 40', 'Sugar, 100 g, adds 62 ml, ignoring 40%'],
   ['sugar 100g sugar 3 acid 5', 'Sugar, 100 g, adds 62 ml, ignoring sugar 3 and acid 5'],
   ['sugar 100g acid', 'Sugar, 100 g, adds 62 ml, ignoring acid'],
+  // Not counted, whether the word is in the amount or the name
+  ['10 basil leaves', 'Basil leaves, 10, not counted'],
+  ['mint 8 big leaves', 'Mint, 8 big leaves, not counted'],
+  ['salt 1 pinch', 'Salt, 1 pinch, not counted'],
+  ['1 pinch of salt', 'Salt, 1 pinch, not counted'],
+  ['salt, pinch', 'Salt, pinch, not counted'],
+  ['salt 2 dashes', 'Salt, 2 dashes, not counted'],
+  ['lime leaves 3', 'Lime leaves, 3, not counted'],
+  ['tea leaves 10 g', 'Tea leaves, 10 g, not counted'],
+  ['coffee beans 1kg', 'Coffee beans, 1000 g, not counted'],
+  ['lemon 1/2 slice', 'Lemon, 1/2 slice, not counted'],
+  ['lemon peel', 'Lemon peel, not counted'],
+  // An ABV, ml, sugar or acid means a liquid
+  ['cherries 30 20', 'Cherries, 30 ml, 20%'],
+  ['orange peel 30ml', 'Orange peel, 30 ml, ABV unknown'],
+  ['peppercorn syrup 20', 'Peppercorn syrup, 20 ml, 0%'],
+  ['root 30', 'Root, 30 ml, ABV unknown'],
+  // Not sure, so not left out
+  ['campari 1 splash', 'Campari, 1 splash (cannot be turned into ml), ABV unknown'],
+  ['glenfiddich 12 year', 'Glenfiddich 12 year, no amount, ABV unknown'],
+  // Dashes
+  ['2 dashes angostura 44.7%', 'Angostura, 2 dashes (1.4 ml), 44.7%'],
+  ['2 dashes of angostura', 'Angostura, 2 dashes (1.4 ml), ABV unknown'],
+  ['a dash of campari', 'Campari, 1 dash (0.7 ml), ABV unknown'],
+  ['campari dash', 'Campari, 1 dash (0.7 ml), ABV unknown'],
+  ['angostura 1 dash 44.7 sugar 0', 'Angostura, 1 dash (0.7 ml), 44.7%, sugar 0 g/L'],
+  ['2 dashes', '2 dashes, no amount, ABV unknown'],
   // Weighed liquids
   ['brandy 300 g 40', 'Brandy, 300 g (ml needs sugar), 40%'],
   ['brandy 300g 40 sugar', 'Brandy, 300 g (ml needs sugar), 40%, sugar ?'],
@@ -98,7 +125,7 @@ test.each([
   ['water 1kg', 'Water, 1000 g (1001.8 ml), 0%'],
   ['gin 60g', 'Gin, 60 g (ml needs ABV), ABV unknown'],
   ['gin 0g', 'Gin, 0 g (0 ml), ABV unknown'],
-  ['gentian 1.2g', 'Gentian, 1.2 g (ml needs ABV and sugar, liquids only), ABV unknown'],
+  ['gentian 1.2g', 'Gentian, 1.2 g (ml needs ABV and sugar), ABV unknown'],
   ['citric solution 100g 0 sugar 0 acid 500', 'Citric solution, 100 g (83.4 ml), 0%, sugar 0 g/L, acid 500 g/L'],
   ['brandy 300g 250 sugar 0', 'Brandy, 300 g (ABV must be from 0 to 100), 250%, sugar 0 g/L'],
   [

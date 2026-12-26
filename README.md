@@ -26,6 +26,7 @@ Type a name, an amount and an ABV, then press Enter. Only the name is needed. Th
 | `campari 30 25 sugar 250` | Campari, 30 ml, 25%, sugar 250 g/L |
 | `sugar 100g` | Sugar, 100 g, adds 62 ml |
 | `brandy 300g 40 sugar 0` | Brandy, 300 g (316.5 ml), 40%, sugar 0 g/L |
+| `basil 10 leaves` | Basil, 10 leaves, not counted |
 
 - Plain amounts are in ml, except for sugar and acid powders, which are in g. To weigh a liquid, add `g`.
 - Sugar and acid are in g/L. Type them after the amount, or click the small line under a name. If a label says g per 100 ml, multiply by 10.
@@ -38,6 +39,9 @@ Type a name, an amount and an ABV, then press Enter. Only the name is needed. Th
 | --- | --- |
 | `honey 20g` | Honey, 20 g (13.8 ml), 0%, sugar 1175 g/L (typical), acid 8 g/L (typical) |
 | `citric acid 5` | Citric acid, 5 g, adds 3 ml |
+| `angostura 2 dashes 44.7` | Angostura, 2 dashes (1.4 ml), 44.7% |
+| `lime leaves 3` | Lime leaves, 3, not counted |
+| `tajin rim` | Tajin, rim, not counted |
 | `fernet` | Fernet, no amount, ABV unknown |
 | `rum 40% 60ml` | Rum, 60 ml, 40% |
 | `30 ml gin 40%` | Gin, 30 ml, 40% |
@@ -65,7 +69,16 @@ Type a name, an amount and an ABV, then press Enter. Only the name is needed. Th
 - Dry sugar only needs its weight. It adds 0.62 ml per g, and is taken to dissolve completely. Brown sugar counts as pure sugar.
 - Citric, malic and tartaric acid powders also only need their weight, and add 0.6 ml per g. Type `citric acid monohydrate` if the packet says so, and the 9% of it that is water is not counted as acid.
 - Honey is weighed like any other liquid. The kinds listed under Typical values work straight away. Others need their ABV and sugar, as the name could also be a honey liqueur.
-- Other powders, leaves and spices cannot be weighed yet.
+
+### Dashes and things that are not counted
+
+- Leaves, peel, sticks, pinches, rims and similar are listed, but left out of the result. Their amount can be any text.
+- Something is not counted when a word like that is in its amount or ends its name. An ABV or `ml` always makes it a liquid.
+- If the calculator is not sure, as with `gentian 1.2g`, the result stays unknown and the list asks. Press **Don't count it** to leave it out.
+- If the ABV is blank, the same button is also beside the sugar and acid boxes.
+- Press **Not counted** under a name to count it after all.
+- Uncounted means small enough to ignore. Muddled fruit adds juice, so add that as a liquid.
+- A dash counts as 0.72 ml. Other vague amounts, such as a splash or a barspoon, cannot be turned into ml.
 
 ### Typical values
 
@@ -99,7 +112,7 @@ Edit any name, amount or ABV. The result updates as you type. The boxes for suga
 
 Undo and Redo are also buttons under the list. Changes made to one value in one go undo together. Once you make a new change, there is nothing to redo.
 
-Press **ml** or **g** in an amount box to switch between them. The number stays the same. You can also type the unit there, as in `100g` or `1.5kg`.
+Press **ml** or **g** in an amount box to switch between them. The number stays the same. Rows entered in dashes can go back to those too. You can also type the unit there, as in `100g`, `1.5kg` or `2 dashes`.
 
 **Clear** empties the list for a new drink. Undo brings it back.
 
@@ -116,6 +129,7 @@ Press **ml** or **g** in an amount box to switch between them. The number stays 
 - **Alcohol and water:** densities from Lange's Handbook of Chemistry, as given on [Wikipedia](https://en.wikipedia.org/wiki/Ethanol_(data_page)), checked against the [OIV's table](https://www.oiv.int/public/medias/2491/oiv-ma-as312-02.pdf) up to 31% ABV.
 - **Sugar and syrups:** [USDA sucrose table](https://www.ams.usda.gov/sites/default/files/media/SucroseConversionTableXV.pdf). Syrup ratios are sugar to water by weight.
 - **Acid:** densities of citric acid from [Engineering ToolBox](https://www.engineeringtoolbox.com/density-aqueous-solution-formic-lactic-oxalic-acetic-citric-acid-concentration-d_1953.html), malic from [AIM](https://www.aim.env.uea.ac.uk/aim/accent2/malic-pure.htm) and tartaric from [Kharat 2010](https://trc.nist.gov/ThermoML/10.1007/s10765-010-0736-6.html).
+- **Dashes:** a bartender weighed three bottles of Angostura and got 41 dashes to the ounce, as reported by [Punch](https://punchdrink.com/articles/whats-in-a-bitters-dash-anyway-dasher-bottles/). Other bottles differ.
 - **Honey:** sugar and weight per cup from USDA food data, and acid from its survey of American honeys, as given by the [BJCP](https://bjcp.org/mead/ph_acid.pdf). Honey varies, and its weighed ml can be about 1% low.
 - **Juices:** citric acid in fresh juice from [Penniston et al. 2008](https://pmc.ncbi.nlm.nih.gov/articles/PMC2637791), and sugar from USDA food data. Fresh juice varies from fruit to fruit.
 
