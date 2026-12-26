@@ -472,10 +472,10 @@ test('the unit can be switched without typing letters', async () => {
 })
 
 describe('the ml / g switch', () => {
-  const unitSwitch = () => button(/^Plain numbers are in/)
+  const choice = (unit: string) => screen.getByRole<HTMLInputElement>('radio', { name: unit })
 
   test('weighs a whole amaro with plain numbers', async () => {
-    await user.click(unitSwitch())
+    await user.click(choice('g'))
     // Typing can go on straight away.
     await user.keyboard('brandy 300 40 sugar 0 acid 0{Enter}water 200{Enter}sugar 130{Enter}')
     expect(result()).toMatchObject({ values: ['21.2%', '597.4 ml', '126.6 ml'], issues: [] })
@@ -484,7 +484,7 @@ describe('the ml / g switch', () => {
 
   test('changes the line being typed, but not the rows', async () => {
     await user.keyboard('gin 30 40{Enter}rum 20')
-    await user.click(unitSwitch())
+    await user.click(choice('g'))
     expect(screen.getByText(/^Rum, 20 g/)).toBeTruthy()
     await user.keyboard('{Enter}')
     expect(field('Gin, ml').value).toBe('30')
@@ -492,11 +492,25 @@ describe('the ml / g switch', () => {
   })
 
   test('works from the keyboard and is remembered', async () => {
-    unitSwitch().focus()
-    await user.keyboard(' ')
-    expect(document.activeElement).toBe(button('Plain numbers are in g. Change to ml'))
+    choice('ml').focus()
+    await user.keyboard('{ArrowRight}')
+    expect(document.activeElement).toBe(choice('g'))
     cleanup()
     render(<App />)
-    expect(button('Plain numbers are in g. Change to ml')).toBeTruthy()
+    expect(choice('g').checked).toBe(true)
+  })
+
+  test('stays the same when the chosen unit is pressed again', async () => {
+    await user.click(choice('g'))
+    await user.click(choice('g'))
+    expect(choice('g').checked).toBe(true)
+    expect(document.activeElement).toBe(entryBox())
+  })
+
+  test('is followed when something is counted after all', async () => {
+    await user.click(choice('g'))
+    await user.keyboard('lemon peel{Enter}')
+    await user.click(button('Lemon peel is not counted. Count it'))
+    expect(field('Lemon peel, g')).toBeTruthy()
   })
 })

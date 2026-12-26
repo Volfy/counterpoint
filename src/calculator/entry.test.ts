@@ -82,6 +82,8 @@ test.each([
   ['100g light brown sugar', 'Light brown sugar, 100 g, adds 62 ml'],
   ['sugar, 7,5 g', 'Sugar, 7.5 g, adds 4.7 ml'],
   ['brown sugar 20', 'Brown sugar, 20 g, adds 12.4 ml'],
+  ['rum sugar 100g', 'Rum sugar, 100 g, adds 62 ml'],
+  ['orange peel .5', 'Orange peel, .5, not counted'],
   ['vanilla sugar 20g', 'Vanilla sugar, 20 g, adds 12.4 ml'],
   ['sugar', 'Sugar, no amount'],
   ['sugar 1kg', 'Sugar, 1000 g, adds 620 ml'],
@@ -287,7 +289,11 @@ describe('with plain numbers in g', () => {
     ['8 mint leaves', 'Mint leaves, 8, not counted'],
     ['campari 1 splash', 'Campari, 1 splash (cannot be turned into ml), ABV unknown'],
     // More likely a slip than 250 g of dry sugar
-    ['campari sugar 250', 'Campari sugar, 250 g (ml needs ABV and sugar), ABV unknown'],
+    ['campari sugar 250', 'Campari sugar, 250 ml, ABV unknown'],
+    ['bourbon vanilla sugar 20g', 'Bourbon vanilla sugar, 20 g, adds 12.4 ml'],
+    ['vanilla sugar 20', 'Vanilla sugar, 20 g, adds 12.4 ml'],
+    ['orange peel .5', 'Orange peel, .5 g, not counted'],
+    ['3 lime leaves', 'Lime leaves, 3, not counted'],
   ])('"%s" reads as "%s"', (line, expected) => {
     expect(describeEntry(parseEntry(line, 'g')!)).toBe(expected)
   })

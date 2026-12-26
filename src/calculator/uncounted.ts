@@ -39,9 +39,9 @@ export const VAGUE_MEASURES = words(`
   tablespoons tbsp shot shots part parts squeeze float
 `)
 
-/** "3", "1/2" or "2-3". */
-const COUNT = /^\d+(?:[.,/–-]\d+)?$/
-const PLAIN_NUMBER = /^\d+(?:[.,]\d+)?$/
+/** "3", ".5", "1/2" or "2-3". */
+const COUNT = /^(?:\d+(?:[.,/–-]\d+)?|[.,]\d+)$/
+const PLAIN_NUMBER = /^(?:\d+(?:[.,]\d+)?|[.,]\d+)$/
 const WEIGHT = /^(\d+(?:[.,]\d+)?|[.,]\d+)g$/i
 const HAS_DIGIT = /[\d¼-¾⅐-⅞]/
 const LIQUID_VALUE = /[\d¼-¾⅐-⅞]\s*(?:%|(?:mls?|cl|oz)(?![a-z]))/i

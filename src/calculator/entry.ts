@@ -172,7 +172,9 @@ function readUnit(amount: Value | null, name: string, plainUnit: PlainUnit): Uni
 
 /** What a plain number means for this name. */
 export function usualUnit(name: string, plainUnit: PlainUnit = 'ml'): Unit {
-  return isPlainSugar(name) || isAcidPowder(name) ? 'g' : plainUnit
+  if (isPlainSugar(name) || isAcidPowder(name)) return 'g'
+  // "campari sugar 250" is more likely missing an amount than 250 g of dry sugar.
+  return isSugar(name) && namesAlcohol(name) ? 'ml' : plainUnit
 }
 
 /**
@@ -323,9 +325,9 @@ function assignValues(
   return previous.unit === '%' ? [last, previous] : [previous, last]
 }
 
-/** Whether a name is sugar itself, such as "brown sugar". Not "Campari sugar", which may be a slip. */
+/** Whether a name is sugar itself, such as "brown sugar". */
 function isSugar(name: string) {
-  return /(^|\s)sugar$/i.test(name.trim()) && !namesAlcohol(name)
+  return /(^|\s)sugar$/i.test(name.trim())
 }
 
 /** Nobody means ml here. Other names, such as "Campari sugar", are more likely a mistake. */

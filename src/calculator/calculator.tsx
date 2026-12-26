@@ -28,7 +28,7 @@ import {
 } from './drink.ts'
 import { drySolute, parseEntry, type Entry, type Unit } from './entry.ts'
 import { Guide } from './guide.tsx'
-import { savedPlainUnit, savePlainUnit } from './plain-unit.ts'
+import { savedPlainUnit, savePlainUnit, type PlainUnit } from './plain-unit.ts'
 
 const negroni = ['Gin 30 43.1', 'Campari 30 25', 'Sweet vermouth 30 15', 'Melted ice 25']
   .map((line) => parseEntry(line))
@@ -43,7 +43,7 @@ const STEP: Record<NumberField, number> = { amount: 1, abv: 0.5, sugar: 5, acid:
 
 const HINTS = {
   ml: 'Name, ml, ABV %. Or weigh: gin 60g 43',
-  g: 'Name, g, ABV %. Or in ml: rum 5ml 40',
+  g: 'Name, g, ABV %, sugar g/L',
 }
 
 const UNIT_NAMES: Record<Unit, string> = { ml: 'ml', g: 'g', dash: 'dashes' }
@@ -120,13 +120,11 @@ export function Calculator() {
     return () => window.removeEventListener('keydown', onKeyDown)
   })
 
-  function switchPlainUnit(event: React.MouseEvent) {
-    const unit = plainUnit === 'ml' ? 'g' : 'ml'
+  function choosePlainUnit(unit: PlainUnit) {
     setPlainUnit(unit)
     savePlainUnit(unit)
-    setAnnouncement(`Plain numbers are in ${unit}`)
-    // Typing usually comes next. From the keyboard, stay, so that it can be switched back.
-    if (event.detail > 0) entryRef.current?.focus()
+    // Typing usually comes next, unless the arrow keys were used to choose.
+    if (isMouseDown) entryRef.current?.focus()
   }
 
   function addEntry(event: React.FormEvent) {
@@ -156,7 +154,7 @@ export function Calculator() {
                 onChange={(event) => setLine(event.target.value)}
                 aria-label="Add a liquid, sugar or acid powder: name, amount, ABV, sugar, acid"
                 aria-describedby="entry-preview"
-                placeholder={plainUnit === 'ml' ? 'gin 30 43.1' : 'brandy 300 40'}
+                placeholder={plainUnit === 'ml' ? 'gin 30 43.1' : 'brandy 300 40 sugar 0'}
                 autoComplete="off"
                 autoFocus
                 className="h-11 bg-card px-3 md:text-base"
@@ -169,23 +167,27 @@ export function Calculator() {
               <p id="entry-preview" className="min-w-0 flex-1 py-2.5 wrap-anywhere text-muted-foreground">
                 {entry ? describeEntry(entry) : HINTS[plainUnit]}
               </p>
-              <button
-                type="button"
-                className="flex h-11 shrink-0 items-center rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                aria-label={`Plain numbers are in ${plainUnit}. Change to ${plainUnit === 'ml' ? 'g' : 'ml'}`}
-                onClick={switchPlainUnit}
+              <div
+                role="radiogroup"
+                aria-label="Plain numbers are in"
+                className="relative flex h-11 shrink-0 text-center text-sm before:absolute before:inset-x-0 before:inset-y-1.5 before:rounded-lg before:border before:bg-card"
               >
-                <span className="flex rounded-lg border bg-card p-0.5 text-sm">
-                  {(['ml', 'g'] as const).map((unit) => (
-                    <span
-                      key={unit}
-                      className={`w-9 rounded-md py-1 ${unit === plainUnit ? 'bg-primary font-medium text-primary-foreground' : 'text-muted-foreground'}`}
-                    >
+                {(['ml', 'g'] as const).map((unit) => (
+                  <label key={unit} className="relative flex w-10 cursor-pointer items-center px-0.5">
+                    <input
+                      type="radio"
+                      name="plain-unit"
+                      className="peer sr-only"
+                      checked={unit === plainUnit}
+                      onChange={() => choosePlainUnit(unit)}
+                      onClick={() => choosePlainUnit(unit)}
+                    />
+                    <span className="flex-1 rounded-md py-1 text-muted-foreground peer-checked:bg-primary peer-checked:font-medium peer-checked:text-primary-foreground peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50">
                       {unit}
                     </span>
-                  ))}
-                </span>
-              </button>
+                  </label>
+                ))}
+              </div>
             </div>
           </form>
 
@@ -225,7 +227,7 @@ export function Calculator() {
                       setAnnouncement(`${row.name} is in ${UNIT_NAMES[unit]}`)
                     }}
                     onSetCounted={(isCounted) => {
-                      dispatch({ type: 'setCounted', id: row.id, isCounted })
+                      dispatch({ type: 'setCounted', id: row.id, isCounted, plainUnit })
                       setOpenId(null)
                       setAnnouncement(`${row.name} is ${isCounted ? '' : 'not '}counted`)
                     }}

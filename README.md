@@ -29,7 +29,7 @@ Type a name, an amount and an ABV, then press Enter. Only the name is needed. Th
 | `basil 10 leaves` | Basil, 10 leaves, not counted |
 
 - Plain amounts are in ml, except for sugar and acid powders, which are in g. To weigh a liquid, add `g`.
-- To type a whole recipe in g, press the **ml / g** switch under the box. Plain amounts are then in g, as in `brandy 300 40`.
+- To type a whole recipe in g, press the **ml / g** switch under the box. Plain amounts are then in g, as in `brandy 300 40 sugar 0`.
 - Sugar and acid are in g/L. Type them after the amount, or click the small line under a name. If a label says g per 100 ml, multiply by 10.
 - Leave out what you do not know. It counts as unknown, not 0, and the result says what is missing.
 - Change anything in the list, and undo with the button, ⌘ Z or Ctrl Z.
@@ -65,6 +65,7 @@ Type a name, an amount and an ABV, then press Enter. Only the name is needed. Th
 ### Weighing
 
 - The **ml / g** switch only changes what a plain number means in new lines. A unit you type always wins, as in `vanilla extract 5ml`, and rows in the list keep theirs. Your choice is remembered on this device. The examples in this guide are for ml.
+- With the switch on g, `lime leaves 3` is 3 g. For a count, type `3 lime leaves`.
 - Add `g` or `kg` to the amount, as in `gin 60g 43`. The ml is worked out from the ABV and sugar, and shown under the name.
 - Both the ABV and the sugar are needed, even if they are 0. Until then the list shows `? ml`, and the volume and strength are unknown. Acid is not needed, but counts if you give it.
 - Liquids with typical values already have their sugar. They have their ABV too, except for the spirits.
