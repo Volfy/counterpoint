@@ -28,23 +28,31 @@ import {
 } from './drink.ts'
 import { drySolute, parseEntry, type Entry, type Unit } from './entry.ts'
 import { Guide } from './guide.tsx'
+import { savedPlainUnit, savePlainUnit } from './plain-unit.ts'
 
 const negroni = ['Gin 30 43.1', 'Campari 30 25', 'Sweet vermouth 30 15', 'Melted ice 25']
-  .map(parseEntry)
+  .map((line) => parseEntry(line))
   .filter((entry) => entry !== null)
 
 const ginSour = ['Gin 60 40', 'Lemon juice 22.5', '1:1 syrup 22.5', 'Melted ice 50']
-  .map(parseEntry)
+  .map((line) => parseEntry(line))
   .filter((entry) => entry !== null)
 
 /** What one press of an arrow key adds or takes away. Shift makes it ten times that. */
 const STEP: Record<NumberField, number> = { amount: 1, abv: 0.5, sugar: 5, acid: 1 }
+
+const HINTS = {
+  ml: 'Name, ml, ABV %. Or weigh: gin 60g 43',
+  g: 'Name, g, ABV %. Or in ml: rum 5ml 40',
+}
 
 const UNIT_NAMES: Record<Unit, string> = { ml: 'ml', g: 'g', dash: 'dashes' }
 
 export function Calculator() {
   const [drink, dispatch] = useReducer(drinkReducer, emptyDrink)
   const [line, setLine] = useState('')
+  /** What a number without a unit means in new lines. Rows keep their own unit. */
+  const [plainUnit, setPlainUnit] = useState(savedPlainUnit)
   const [announcement, setAnnouncement] = useState('')
   /** The row whose sugar and acid can be changed. One at a time keeps the list short. */
   const [openId, setOpenId] = useState<number | null>(null)
@@ -53,7 +61,7 @@ export function Calculator() {
   const entryRef = useRef<HTMLInputElement>(null)
   const isMouseDown = useIsMouseDown()
 
-  const entry = parseEntry(line)
+  const entry = parseEntry(line, plainUnit)
   const canUndo = drink.past.length > 0
   const canRedo = drink.future.length > 0
 
@@ -112,6 +120,15 @@ export function Calculator() {
     return () => window.removeEventListener('keydown', onKeyDown)
   })
 
+  function switchPlainUnit(event: React.MouseEvent) {
+    const unit = plainUnit === 'ml' ? 'g' : 'ml'
+    setPlainUnit(unit)
+    savePlainUnit(unit)
+    setAnnouncement(`Plain numbers are in ${unit}`)
+    // Typing usually comes next. From the keyboard, stay, so that it can be switched back.
+    if (event.detail > 0) entryRef.current?.focus()
+  }
+
   function addEntry(event: React.FormEvent) {
     event.preventDefault()
     entryRef.current?.focus()
@@ -139,7 +156,7 @@ export function Calculator() {
                 onChange={(event) => setLine(event.target.value)}
                 aria-label="Add a liquid, sugar or acid powder: name, amount, ABV, sugar, acid"
                 aria-describedby="entry-preview"
-                placeholder="gin 30 43.1"
+                placeholder={plainUnit === 'ml' ? 'gin 30 43.1' : 'brandy 300 40'}
                 autoComplete="off"
                 autoFocus
                 className="h-11 bg-card px-3 md:text-base"
@@ -148,9 +165,28 @@ export function Calculator() {
                 Add
               </Button>
             </div>
-            <p id="entry-preview" className="mt-2 min-h-6 text-muted-foreground">
-              {entry ? describeEntry(entry) : 'Name, ml, ABV %. Or weigh: gin 60g 43'}
-            </p>
+            <div className="mt-1 flex items-start gap-3">
+              <p id="entry-preview" className="min-w-0 flex-1 py-2.5 wrap-anywhere text-muted-foreground">
+                {entry ? describeEntry(entry) : HINTS[plainUnit]}
+              </p>
+              <button
+                type="button"
+                className="flex h-11 shrink-0 items-center rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                aria-label={`Plain numbers are in ${plainUnit}. Change to ${plainUnit === 'ml' ? 'g' : 'ml'}`}
+                onClick={switchPlainUnit}
+              >
+                <span className="flex rounded-lg border bg-card p-0.5 text-sm">
+                  {(['ml', 'g'] as const).map((unit) => (
+                    <span
+                      key={unit}
+                      className={`w-9 rounded-md py-1 ${unit === plainUnit ? 'bg-primary font-medium text-primary-foreground' : 'text-muted-foreground'}`}
+                    >
+                      {unit}
+                    </span>
+                  ))}
+                </span>
+              </button>
+            </div>
           </form>
 
           {drink.rows.length > 0 ? (

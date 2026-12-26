@@ -10,7 +10,10 @@ beforeEach(() => {
   user = userEvent.setup()
   render(<App />)
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  localStorage.clear()
+})
 
 const entryBox = () => screen.getByRole('textbox', { name: /add a liquid, sugar/i })
 const field = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name })
@@ -466,4 +469,34 @@ test('the unit can be switched without typing letters', async () => {
   await user.click(button('Gin is in ml. Change to g'))
   expect(field('Gin, g').value).toBe('30')
   expect(button(/^Gin: 31.6 ml/)).toBeTruthy()
+})
+
+describe('the ml / g switch', () => {
+  const unitSwitch = () => button(/^Plain numbers are in/)
+
+  test('weighs a whole amaro with plain numbers', async () => {
+    await user.click(unitSwitch())
+    // Typing can go on straight away.
+    await user.keyboard('brandy 300 40 sugar 0 acid 0{Enter}water 200{Enter}sugar 130{Enter}')
+    expect(result()).toMatchObject({ values: ['21.2%', '597.4 ml', '126.6 ml'], issues: [] })
+    expect(result().perLitre[0]).toBe('218 g/L')
+  })
+
+  test('changes the line being typed, but not the rows', async () => {
+    await user.keyboard('gin 30 40{Enter}rum 20')
+    await user.click(unitSwitch())
+    expect(screen.getByText(/^Rum, 20 g/)).toBeTruthy()
+    await user.keyboard('{Enter}')
+    expect(field('Gin, ml').value).toBe('30')
+    expect(field('Rum, g').value).toBe('20')
+  })
+
+  test('works from the keyboard and is remembered', async () => {
+    unitSwitch().focus()
+    await user.keyboard(' ')
+    expect(document.activeElement).toBe(button('Plain numbers are in g. Change to ml'))
+    cleanup()
+    render(<App />)
+    expect(button('Plain numbers are in g. Change to ml')).toBeTruthy()
+  })
 })

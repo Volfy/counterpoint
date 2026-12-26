@@ -1,3 +1,5 @@
+import type { PlainUnit } from './plain-unit.ts'
+
 /** Pieces there can be many of, so "mint leaves 20" is not a slip for ml. */
 const SMALL_PIECES = words('leaves seeds berries cloves flowers petals beans peppercorns')
 /** Pieces of something solid, in an amount ("2 slices") or ending a name ("orange peel"). */
@@ -39,6 +41,7 @@ export const VAGUE_MEASURES = words(`
 
 /** "3", "1/2" or "2-3". */
 const COUNT = /^\d+(?:[.,/–-]\d+)?$/
+const PLAIN_NUMBER = /^\d+(?:[.,]\d+)?$/
 const WEIGHT = /^(\d+(?:[.,]\d+)?|[.,]\d+)g$/i
 const HAS_DIGIT = /[\d¼-¾⅐-⅞]/
 const LIQUID_VALUE = /[\d¼-¾⅐-⅞]\s*(?:%|(?:mls?|cl|oz)(?![a-z]))/i
@@ -53,7 +56,7 @@ export type NamedAmount = { name: string; amount: string }
  * "1 pinch of salt" or "tajin rim". Returns null unless every part of the line fits, as
  * leaving out "60 gin lemon twist" would hide alcohol. The list then asks.
  */
-export function parseNamedAmount(line: string): NamedAmount | null {
+export function parseNamedAmount(line: string, plainUnit: PlainUnit): NamedAmount | null {
   if (LIQUID_VALUE.test(line)) return null
 
   const typed = line
@@ -102,7 +105,10 @@ export function parseNamedAmount(line: string): NamedAmount | null {
     return read(typed.slice(0, -1), typed.slice(-1))
   }
   // "lime leaves 3", "tea leaves 10 g"
-  if (isNumber(last)) return isCountOf(last, before) ? read(typed.slice(0, -1), typed.slice(-1)) : null
+  if (isNumber(last)) {
+    const amount = plainUnit === 'g' && PLAIN_NUMBER.test(last) ? `${last}g` : last
+    return isCountOf(amount, before) ? read(typed.slice(0, -1), [amount]) : null
+  }
   // "lemon peel"
   return isSolid(lower) ? read(typed, []) : null
 }
@@ -110,10 +116,15 @@ export function parseNamedAmount(line: string): NamedAmount | null {
 /** Whether it is worth asking if this is a liquid, even if it may be a bottle. */
 export function soundsSolid(name: string) {
   const all = name.toLowerCase().split(/[\s,]+/).filter(Boolean)
-  if (all.some((word) => ALCOHOL.has(word))) return false
+  if (namesAlcohol(name)) return false
   const last = all.at(-1) ?? ''
   const isPiece = (word: string) => [PIECES, MEASURES, PLACES].some((set) => set.has(word))
   return all.some(isPiece) || SOLIDS.has(last) || last === 'cherry' || last === 'olive'
+}
+
+/** Whether a name has a common spirit or other drink with alcohol in it. */
+export function namesAlcohol(name: string) {
+  return name.toLowerCase().split(/[\s,]+/).some((word) => ALCOHOL.has(word))
 }
 
 /** Whether "2 pinches" or "2 dashes" of this is clearly not a liquid. */

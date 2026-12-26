@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import readme from '../../README.md?raw'
 import { describeEntry } from './drink.ts'
 import { parseEntry } from './entry.ts'
@@ -267,4 +267,32 @@ test.each([
   ['soda water 100', '0'],
 ])('"%s" starts with sugar "%s"', (line, sugar) => {
   expect(parseEntry(line)!.sugar).toBe(sugar)
+})
+
+describe('with plain numbers in g', () => {
+  test.each([
+    ['brandy 300 40 sugar 0', 'Brandy, 300 g (316.5 ml), 40%, sugar 0 g/L'],
+    ['water 200', 'Water, 200 g (200.4 ml), 0%'],
+    ['sugar 130', 'Sugar, 130 g, adds 80.6 ml'],
+    ['gentian 1.2', 'Gentian, 1.2 g (ml needs ABV and sugar), ABV unknown'],
+    ['cacao nibs 6.7', 'Cacao nibs, 6.7 g (ml needs ABV and sugar), ABV unknown'],
+    ['orange peel 30', 'Orange peel, 30 g, not counted'],
+    ['cloves 0.5', 'Cloves, 0.5 g, not counted'],
+    ['three olives 45', 'Three olives, 45 g (ml needs ABV and sugar), ABV unknown'],
+    // What says its own unit does not change
+    ['vanilla extract 5ml 35', 'Vanilla extract, 5 ml, 35%'],
+    ['5 ml Absinth 66', 'Absinth 66, 5 ml, ABV unknown'],
+    ['angostura 2 dashes 44.7', 'Angostura, 2 dashes (1.4 ml), 44.7%'],
+    ['basil 10 leaves', 'Basil, 10 leaves, not counted'],
+    ['8 mint leaves', 'Mint leaves, 8, not counted'],
+    ['campari 1 splash', 'Campari, 1 splash (cannot be turned into ml), ABV unknown'],
+    // More likely a slip than 250 g of dry sugar
+    ['campari sugar 250', 'Campari sugar, 250 g (ml needs ABV and sugar), ABV unknown'],
+  ])('"%s" reads as "%s"', (line, expected) => {
+    expect(describeEntry(parseEntry(line, 'g')!)).toBe(expected)
+  })
+
+  test('a liquid without an amount is in g', () => {
+    expect(parseEntry('fernet', 'g')!.unit).toBe('g')
+  })
 })
