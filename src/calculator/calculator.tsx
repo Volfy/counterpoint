@@ -28,23 +28,31 @@ import {
 } from './drink.ts'
 import { drySolute, parseEntry, type Entry, type Unit } from './entry.ts'
 import { Guide } from './guide.tsx'
+import { savedPlainUnit, savePlainUnit, type PlainUnit } from './plain-unit.ts'
 
 const negroni = ['Gin 30 43.1', 'Campari 30 25', 'Sweet vermouth 30 15', 'Melted ice 25']
-  .map(parseEntry)
+  .map((line) => parseEntry(line))
   .filter((entry) => entry !== null)
 
 const ginSour = ['Gin 60 40', 'Lemon juice 22.5', '1:1 syrup 22.5', 'Melted ice 50']
-  .map(parseEntry)
+  .map((line) => parseEntry(line))
   .filter((entry) => entry !== null)
 
 /** What one press of an arrow key adds or takes away. Shift makes it ten times that. */
 const STEP: Record<NumberField, number> = { amount: 1, abv: 0.5, sugar: 5, acid: 1 }
+
+const HINTS = {
+  ml: 'Name, ml, ABV %. Or weigh: gin 60g 43',
+  g: 'Name, g, ABV %, sugar g/L',
+}
 
 const UNIT_NAMES: Record<Unit, string> = { ml: 'ml', g: 'g', dash: 'dashes' }
 
 export function Calculator() {
   const [drink, dispatch] = useReducer(drinkReducer, emptyDrink)
   const [line, setLine] = useState('')
+  /** What a number without a unit means in new lines. Rows keep their own unit. */
+  const [plainUnit, setPlainUnit] = useState(savedPlainUnit)
   const [announcement, setAnnouncement] = useState('')
   /** The row whose sugar and acid can be changed. One at a time keeps the list short. */
   const [openId, setOpenId] = useState<number | null>(null)
@@ -53,7 +61,7 @@ export function Calculator() {
   const entryRef = useRef<HTMLInputElement>(null)
   const isMouseDown = useIsMouseDown()
 
-  const entry = parseEntry(line)
+  const entry = parseEntry(line, plainUnit)
   const canUndo = drink.past.length > 0
   const canRedo = drink.future.length > 0
 
@@ -112,6 +120,13 @@ export function Calculator() {
     return () => window.removeEventListener('keydown', onKeyDown)
   })
 
+  function choosePlainUnit(unit: PlainUnit) {
+    setPlainUnit(unit)
+    savePlainUnit(unit)
+    // Typing usually comes next, unless the arrow keys were used to choose.
+    if (isMouseDown) entryRef.current?.focus()
+  }
+
   function addEntry(event: React.FormEvent) {
     event.preventDefault()
     entryRef.current?.focus()
@@ -139,7 +154,7 @@ export function Calculator() {
                 onChange={(event) => setLine(event.target.value)}
                 aria-label="Add a liquid, sugar or acid powder: name, amount, ABV, sugar, acid"
                 aria-describedby="entry-preview"
-                placeholder="gin 30 43.1"
+                placeholder={plainUnit === 'ml' ? 'gin 30 43.1' : 'brandy 300 40 sugar 0'}
                 autoComplete="off"
                 autoFocus
                 className="h-11 bg-card px-3 md:text-base"
@@ -148,9 +163,32 @@ export function Calculator() {
                 Add
               </Button>
             </div>
-            <p id="entry-preview" className="mt-2 min-h-6 text-muted-foreground">
-              {entry ? describeEntry(entry) : 'Name, ml, ABV %. Or weigh: gin 60g 43'}
-            </p>
+            <div className="mt-1 flex items-start gap-3">
+              <p id="entry-preview" className="min-w-0 flex-1 py-2.5 wrap-anywhere text-muted-foreground">
+                {entry ? describeEntry(entry) : HINTS[plainUnit]}
+              </p>
+              <div
+                role="radiogroup"
+                aria-label="Plain numbers are in"
+                className="relative flex h-11 shrink-0 text-center text-sm before:absolute before:inset-x-0 before:inset-y-1.5 before:rounded-lg before:border before:border-input before:bg-card"
+              >
+                {(['ml', 'g'] as const).map((unit) => (
+                  <label key={unit} className="relative flex w-10 cursor-pointer items-center px-0.5">
+                    <input
+                      type="radio"
+                      name="plain-unit"
+                      className="peer sr-only"
+                      checked={unit === plainUnit}
+                      onChange={() => choosePlainUnit(unit)}
+                      onClick={() => choosePlainUnit(unit)}
+                    />
+                    <span className="flex-1 rounded-md py-1 text-muted-foreground peer-checked:bg-primary peer-checked:font-medium peer-checked:text-primary-foreground peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50">
+                      {unit}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </div>
           </form>
 
           {drink.rows.length > 0 ? (
@@ -189,7 +227,7 @@ export function Calculator() {
                       setAnnouncement(`${row.name} is in ${UNIT_NAMES[unit]}`)
                     }}
                     onSetCounted={(isCounted) => {
-                      dispatch({ type: 'setCounted', id: row.id, isCounted })
+                      dispatch({ type: 'setCounted', id: row.id, isCounted, plainUnit })
                       setOpenId(null)
                       setAnnouncement(`${row.name} is ${isCounted ? '' : 'not '}counted`)
                     }}

@@ -12,6 +12,7 @@ import {
   type Solute,
   type Unit,
 } from './entry.ts'
+import type { PlainUnit } from './plain-unit.ts'
 import { typicalFor } from './typical.ts'
 import { soundsSolid } from './uncounted.ts'
 
@@ -38,7 +39,7 @@ export type DrinkAction =
   | { type: 'edit'; id: number; field: Field; value: string }
   | { type: 'useTypical'; id: number }
   | { type: 'setUnit'; id: number; unit: Unit }
-  | { type: 'setCounted'; id: number; isCounted: boolean }
+  | { type: 'setCounted'; id: number; isCounted: boolean; plainUnit?: PlainUnit }
   | { type: 'finishEditing' }
   | { type: 'remove'; id: number }
   | { type: 'clear' }
@@ -91,7 +92,7 @@ export function drinkReducer(drink: Drink, action: DrinkAction): Drink {
     case 'setCounted':
       return {
         ...drink,
-        rows: drink.rows.map((row) => (row.id === action.id ? withCounted(row, action.isCounted) : row)),
+        rows: drink.rows.map((row) => (row.id === action.id ? withCounted(row, action.isCounted, action.plainUnit) : row)),
         past,
         future: [],
         editing: null,
@@ -165,8 +166,8 @@ function splitUnit(text: string, row: Row) {
 }
 
 /** An uncounted amount is text, so "1.2" in g becomes "1.2 g", and back again. */
-function withCounted(row: Row, isCounted: boolean): Row {
-  if (isCounted) return { ...row, isCounted, unit: usualUnit(row.name), ...splitUnit(row.amount, row) }
+function withCounted(row: Row, isCounted: boolean, plainUnit?: PlainUnit): Row {
+  if (isCounted) return { ...row, isCounted, unit: usualUnit(row.name, plainUnit), ...splitUnit(row.amount, row) }
   const isNumber = Number.isFinite(parseNumber(row.amount) ?? NaN)
   // "Cloves 3" only had ml because a plain number does.
   const isCount = row.unit === 'ml' && soundsSolid(row.name)

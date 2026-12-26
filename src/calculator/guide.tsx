@@ -19,6 +19,10 @@ export function Guide() {
             liquid, add <b>g</b>.
           </li>
           <li>
+            To type a whole recipe in g, press the <b>ml / g</b> switch under the box. Plain amounts
+            are then in g, as in <b>brandy 300 40 sugar 0</b>.
+          </li>
+          <li>
             Sugar and acid are in g/L. Type them after the amount, or click the small line under a
             name. If a label says g per 100 ml, multiply by 10.
           </li>
@@ -72,6 +76,16 @@ export function Guide() {
 
           <Section title="Weighing">
             <List>
+              <li>
+                The <b>ml / g</b> switch only changes what a plain number means in new lines. A unit
+                you type always wins, as in <b>vanilla extract 5ml</b>, and rows in the list keep
+                theirs. Your choice is remembered on this device. The examples in this guide are for
+                ml.
+              </li>
+              <li>
+                With the switch on g, <b>lime leaves 3</b> is 3 g. For a count, type{' '}
+                <b>3 lime leaves</b>.
+              </li>
               <li>
                 Add <b>g</b> or <b>kg</b> to the amount, as in <b>gin 60g 43</b>. The ml is worked
                 out from the ABV and sugar, and shown under the name.

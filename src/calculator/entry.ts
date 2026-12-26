@@ -1,5 +1,6 @@
+import type { PlainUnit } from './plain-unit.ts'
 import { typicalFor } from './typical.ts'
-import { parseNamedAmount, VAGUE_MEASURES } from './uncounted.ts'
+import { namesAlcohol, parseNamedAmount, VAGUE_MEASURES } from './uncounted.ts'
 
 /** Values are kept as typed, so unfinished or impossible ones can be shown and fixed. */
 export type Entry = {
@@ -40,16 +41,19 @@ const SUGAR_KINDS = new Set(
   ),
 )
 
-/** Reads a line about anything. Returns null when there is nothing to add. */
-export function parseEntry(line: string): Entry | null {
-  const named = parseNamedAmount(inGrams(line))
+/**
+ * Reads a line about anything. Returns null when there is nothing to add. `plainUnit` is
+ * what an amount without a unit is in.
+ */
+export function parseEntry(line: string, plainUnit: PlainUnit = 'ml'): Entry | null {
+  const named = parseNamedAmount(inGrams(line), plainUnit)
   if (named) {
     const { name, amount } = named
     // A pinch or a rim of sugar is small enough to leave out, but "sugar 4 pieces" is not.
     const isTooMuch = usualUnit(name) === 'g' && !/^(\S+ )?(pinch(es)?|grinds?|dash(es)?|rim|garnish)$/i.test(amount)
-    return { ...parseCounted(name)!, unit: isTooMuch ? 'g' : 'ml', amount, isCounted: isTooMuch }
+    return { ...parseCounted(name, plainUnit)!, unit: isTooMuch ? 'g' : 'ml', amount, isCounted: isTooMuch }
   }
-  return parseMeasure(line) ?? parseCounted(line)
+  return parseMeasure(line) ?? parseCounted(line, plainUnit)
 }
 
 const MEASURE = new RegExp(
@@ -70,7 +74,7 @@ function parseMeasure(line: string): Entry | null {
   if (!measure) return null
 
   const inMl = line.replace(count ? MEASURE : ONE_MEASURE, '1ml')
-  const entry = /^\s*\S+\s*$/.test(inMl) ? null : parseCounted(inMl)
+  const entry = /^\s*\S+\s*$/.test(inMl) ? null : parseCounted(inMl, 'ml')
   // In "gin 2 dashes orange peel" it is not where an amount can be.
   if (entry?.amount !== '1' || /(^|\s)1ml\b/.test(entry.name)) return null
 
@@ -82,7 +86,7 @@ function parseMeasure(line: string): Entry | null {
 
 /**
  * Reads a line such as "gin 30 43.1" as a name, an amount and an ABV. A plain amount
- * is in ml, except for sugar and acid powders, which are in g.
+ * is in `plainUnit`, except for sugar and acid powders, which are in g.
  *
  * Only values at the end count, so "Absinth 66 5ml" keeps 66 in the name. An
  * amount with its unit can also come first, as in "30 ml gin 40%". The ABV then
@@ -91,7 +95,7 @@ function parseMeasure(line: string): Entry | null {
  * Sugar and acid in g/L can follow, as in "campari 30 25 sugar 250" or
  * "campari 30 25 250 sugar". The ABV can also come after them.
  */
-function parseCounted(line: string): Entry | null {
+function parseCounted(line: string, plainUnit: PlainUnit): Entry | null {
   const allWords = inGrams(line)
     .trim()
     // Join "30 ml" into "30ml" so each value is one word.
@@ -106,7 +110,7 @@ function parseCounted(line: string): Entry | null {
   const named = {
     name: name[0].toUpperCase() + name.slice(1),
     amount: amount?.text ?? '',
-    unit: readUnit(amount, name),
+    unit: readUnit(amount, name, plainUnit),
     isCounted: true,
     hasDashes: false,
   }
@@ -161,14 +165,16 @@ export function inGrams(text: string) {
     .replace(/(\d)\s*(?:grams?|gr)(?=[\s,]|$)/gi, '$1g')
 }
 
-function readUnit(amount: Value | null, name: string): Unit {
+function readUnit(amount: Value | null, name: string, plainUnit: PlainUnit): Unit {
   if (amount?.unit === 'ml' || amount?.unit === 'g') return amount.unit
-  return usualUnit(name)
+  return usualUnit(name, plainUnit)
 }
 
 /** What a plain number means for this name. */
-export function usualUnit(name: string): Unit {
-  return isPlainSugar(name) || isAcidPowder(name) ? 'g' : 'ml'
+export function usualUnit(name: string, plainUnit: PlainUnit = 'ml'): Unit {
+  if (isPlainSugar(name) || isAcidPowder(name)) return 'g'
+  // "campari sugar 250" is more likely missing an amount than 250 g of dry sugar.
+  return isSugar(name) && namesAlcohol(name) ? 'ml' : plainUnit
 }
 
 /**
