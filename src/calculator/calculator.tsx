@@ -170,7 +170,7 @@ export function Calculator() {
               <div
                 role="radiogroup"
                 aria-label="Plain numbers are in"
-                className="relative flex h-11 shrink-0 text-center text-sm before:absolute before:inset-x-0 before:inset-y-1.5 before:rounded-lg before:border before:bg-card"
+                className="relative flex h-11 shrink-0 text-center text-sm before:absolute before:inset-x-0 before:inset-y-1.5 before:rounded-lg before:border before:border-input before:bg-card"
               >
                 {(['ml', 'g'] as const).map((unit) => (
                   <label key={unit} className="relative flex w-10 cursor-pointer items-center px-0.5">
